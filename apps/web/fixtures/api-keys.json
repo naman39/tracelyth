@@ -1,12 +1,1 @@
-{
-  "data": [
-    {
-      "id": "de60e42c-6a99-4425-9c05-bd93bd9ebb34",
-      "name": "research-agent",
-      "prefix": "tlk_1Z2E26Qh",
-      "created_at": "2026-12-14T15:55:26.212Z",
-      "last_used_at": "2026-12-14T15:55:27.175Z",
-      "revoked_at": null
-    }
-  ]
-}
+{"data":[{"id":"406da8c2-f2d8-481d-aab8-d78c0f02481d","name":"research-agent","prefix":"tlk_yBOpSQux","created_at":"2026-12-14T16:04:42.245Z","last_used_at":"2026-12-14T16:04:43.834Z","revoked_at":null}]}
