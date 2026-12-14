@@ -25,3 +25,5 @@ venv/
 *.log
 coverage/
 .claude/settings.local.json
+test-results/
+playwright-report/

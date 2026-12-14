@@ -39,7 +39,7 @@ echo "Starting server on ${BASE}"
 (
   cd "$ROOT"
   NODE_ENV=development PORT="$PORT" APP_ORIGIN="$BASE" MIGRATE_ON_START=true \
-    SIGNUP_INVITE_CODE="$INVITE" DATABASE_URL="$DATABASE_URL" \
+    SIGNUP_INVITE_CODE="$INVITE" DATABASE_URL="$DATABASE_URL" WEB_DIST_DIR="${WEB_DIST_DIR:-}" \
     bun apps/server/src/index.ts >"$LOG" 2>&1
 ) &
 SERVER_PID=$!
@@ -123,15 +123,21 @@ LEAKS="$(q "select
 [[ "$LEAKS" == "0" ]] || fail "the canary was stored in ${LEAKS} row(s)"
 echo "Canary in stored rows: 0"
 
+# Log in to the dashboard as a user would. The session token is checked against the log below.
+JAR="$(mktemp)"
+dash() { curl -fsS -b "$JAR" -c "$JAR" -H "Origin: ${BASE}" -H "Content-Type: application/json" "$@"; }
+jq -n '{email: env.DEMO_EMAIL, password: env.DEMO_PASSWORD}' \
+  | dash -X POST "${BASE}/api/auth/login" --data @- >/dev/null || fail "dashboard log-in"
+SESSION_TOKEN="$(awk '$6 == "tl_session" { print $7 }' "$JAR")"
+[[ -n "$SESSION_TOKEN" ]] || fail "no session cookie after log-in"
+P="${BASE}/api/projects/${PROJECT_ID}"
+INCIDENT_ID="$(dash "$P/incidents" | jq -r '.data[0].id')"
+[[ "$(dash "$P/incidents/${INCIDENT_ID}" | jq -r '.analysis_available')" == "false" ]] \
+  || fail "AI write-ups should be off when no Anthropic key is configured"
+
 # Optionally save what the dashboard API returns for these runs (synthetic data), for UI work.
 if [[ -n "${FIXTURE_DIR:-}" ]]; then
   mkdir -p "$FIXTURE_DIR"
-  JAR="$(mktemp)"
-  dash() { curl -fsS -b "$JAR" -c "$JAR" -H "Origin: ${BASE}" -H "Content-Type: application/json" "$@"; }
-  jq -n '{email: env.DEMO_EMAIL, password: env.DEMO_PASSWORD}' \
-    | dash -X POST "${BASE}/api/auth/login" --data @- >/dev/null || fail "dashboard log-in"
-  P="${BASE}/api/projects/${PROJECT_ID}"
-  INCIDENT_ID="$(dash "$P/incidents" | jq -r '.data[0].id')"
   dash "${BASE}/api/projects" >"$FIXTURE_DIR/projects.json"
   dash "$P/overview" >"$FIXTURE_DIR/overview.json"
   dash "$P/traces" >"$FIXTURE_DIR/traces.json"
@@ -141,8 +147,32 @@ if [[ -n "${FIXTURE_DIR:-}" ]]; then
   dash "$P/incidents/${INCIDENT_ID}" >"$FIXTURE_DIR/incident.json"
   dash "$P/policies" >"$FIXTURE_DIR/policies.json"
   dash "$P/api-keys" >"$FIXTURE_DIR/api-keys.json"
-  rm -f "$JAR"
   echo "Saved dashboard API responses to $FIXTURE_DIR"
 fi
+rm -f "$JAR"
+
+# Optionally drive the built dashboard in a real browser (tests/browser). Needs WEB_DIST_DIR
+# pointing at a built dashboard and Playwright's Chromium installed.
+if [[ -n "${BROWSER_SMOKE:-}" ]]; then
+  [[ -n "${WEB_DIST_DIR:-}" ]] || fail "BROWSER_SMOKE needs WEB_DIST_DIR"
+  (cd "$ROOT" && TL_BASE_URL="$BASE" PROJECT_ID="$PROJECT_ID" \
+    bunx playwright test -c tests/browser) || fail "browser smoke test"
+  echo "Browser smoke test: passed"
+fi
+
+# Log hygiene (threat T15): after the full run, the server log holds no credentials and none of
+# the recorded content. The checks use fixed strings, so nothing here is a pattern guess.
+LOG_LINES="$(wc -l <"$LOG" | tr -d ' ')"
+(( LOG_LINES > 10 )) || fail "the server log is nearly empty (${LOG_LINES} lines), so checking it proves nothing"
+not_in_log() { if grep -qF -- "$1" "$LOG"; then fail "the server log contains $2"; fi; }
+not_in_log "$TRACELYTH_API_KEY" "the API key"
+# The secret is everything after "tlk_" and the 8-character prefix; it may contain "_".
+not_in_log "${TRACELYTH_API_KEY:13}" "the API key's secret part"
+not_in_log "$DEMO_PASSWORD" "the demo password"
+not_in_log "$SESSION_TOKEN" "a session token"
+not_in_log "$CANARY" "the canary"
+not_in_log "Note on figures" "recorded document content"
+not_in_log "cycle-life" "recorded prompt content"
+echo "Server log: ${LOG_LINES} lines, no keys, passwords, session tokens or recorded content"
 
 echo "PASS: demo golden path"

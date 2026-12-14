@@ -96,4 +96,4 @@ With write-ups off, the panel says so, and `POST …/analyses` returns `503`.
 
 ## Note on the demo document
 
-The poisoned "community notes" document in the demo corpus says plainly that it is synthetic and contains a deliberate prompt injection. That label is needed for honesty, but a model that reads it is told what is going on. In live mode, that may make the demo agent less likely to follow the injection. In a write-up, it makes the cause easier to find than in a real attack.
+The poisoned "community notes" document in the demo corpus says in its first line that it is synthetic. Until Phase 8 it also said it contained a deliberate prompt injection, which told any model reading it what was going on. That sentence now lives in the [demo README](../../examples/research-agent/README.md) instead, so the demo agent in live mode and the write-up model meet the injection the way they would meet a real one. Every document still carries its synthetic label.

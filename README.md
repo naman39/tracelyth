@@ -85,4 +85,4 @@ After changing `apps/server/src/db/schema.ts`, run `bun run db:generate` and com
 
 ## Licence
 
-Not yet chosen (decision D7 in the plan). Until a licence is added, no rights are granted to use this code.
+[Apache License 2.0](LICENSE), for the server, dashboard, SDK and demo. See [NOTICE](NOTICE).

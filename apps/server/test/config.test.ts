@@ -34,6 +34,22 @@ describe("loadConfig", () => {
     expect(loadConfig(base).ANALYSIS_MODEL).toBe("claude-opus-5-5");
   });
 
+  test("treats empty variables as unset", () => {
+    const config = loadConfig({
+      ...base,
+      ANTHROPIC_API_KEY: "",
+      SIGNUP_INVITE_CODE: "",
+      APP_ORIGIN: "  ",
+      PORT: "",
+    });
+    expect(config.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(config.SIGNUP_INVITE_CODE).toBeUndefined();
+    expect(config.APP_ORIGIN).toBeUndefined();
+    expect(config.PORT).toBe(4000);
+    expect(analysisProvider(config)).toBe("off");
+    expect(() => loadConfig({ DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
+  });
+
   test("rejects non-postgres database URLs", () => {
     expect(() => loadConfig({ DATABASE_URL: "mysql://x" })).toThrow(/DATABASE_URL/);
   });

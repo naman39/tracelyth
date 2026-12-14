@@ -140,10 +140,24 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest
+      - name: Build the dashboard and install the browser
+        working-directory: .
+        run: |
+          bun run --filter @tracelyth/web build
+          bunx playwright install --with-deps chromium
       - run: scripts/e2e/demo-golden.sh
         working-directory: .
         env:
           FIXTURE_DIR: ${{ runner.temp }}/dashboard-fixtures
+          WEB_DIST_DIR: ${{ github.workspace }}/apps/web/dist
+          BROWSER_SMOKE: "1"
+          TL_BROWSER_ARTIFACTS: ${{ runner.temp }}/browser-smoke
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-smoke
+          path: ${{ runner.temp }}/browser-smoke
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: dashboard-fixtures
@@ -167,19 +181,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t tracelyth:ci .
+      # Configured as on Render (render.yaml): port 10000, proxy trusted, and an optional
+      # secret left blank, which must count as unset rather than stop the server.
       - name: Start the image and check health
         run: |
           docker run -d --name tracelyth --network host \
             -e DATABASE_URL=postgres://tracelyth:tracelyth@localhost:5432/tracelyth \
-            -e APP_ORIGIN=http://localhost:4000 \
+            -e APP_ORIGIN=http://localhost:10000 \
+            -e PORT=10000 \
+            -e TRUST_PROXY=true \
             -e MIGRATE_ON_START=true \
+            -e ANTHROPIC_API_KEY= \
             tracelyth:ci
           for i in $(seq 1 30); do
-            if curl -fsS http://localhost:4000/healthz; then break; fi
+            if curl -fsS http://localhost:10000/healthz; then break; fi
             sleep 1
           done
-          curl -fsS http://localhost:4000/healthz | grep '"database":"ok"'
-          curl -fsS http://localhost:4000/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:10000/healthz | grep '"database":"ok"'
+          curl -fsS http://localhost:10000/ | grep -q '<div id="root">'
+      - name: Production security headers on the dashboard
+        run: |
+          headers="$(curl -fsS -D - -o /dev/null http://localhost:10000/)"
+          echo "$headers"
+          for h in "strict-transport-security: max-age=" "content-security-policy: default-src 'self'" \
+                   "x-content-type-options: nosniff" "frame-ancestors 'none'"; do
+            grep -qiF "$h" <<<"$headers" || { echo "missing: $h"; exit 1; }
+          done
       - name: Container logs
         if: always()
         run: docker logs tracelyth || true
