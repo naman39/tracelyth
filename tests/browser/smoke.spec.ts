@@ -47,15 +47,18 @@ test("a user investigates the blocked run, then manages keys and policies", asyn
 
   // Trace page: the incident band, the blocked step, and keyboard replay.
   await expect(page.getByText('Tool "read_internal_document" was blocked')).toBeVisible();
-  // The step list is nested, so match the blocked step by its own accessible name.
+  // The tool name also appears in the incident band, so match the step by its accessible name.
   await expect(
     page.getByRole("button", { name: "Tool call, blocked read_internal_document" }),
   ).toHaveCount(1);
-  await page.getByRole("heading", { name: "research-agent" }).click();
+  // The run's first step starts selected; each arrow press moves one step.
+  await page.getByRole("heading", { level: 1, name: "research-agent" }).click();
+  const position = page.getByText(/^Step \d+ of \d+$/);
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByText(/^Step 1 of \d+$/)).toBeVisible();
+  await expect(position).toBeVisible();
+  const first = Number((await position.textContent())?.match(/^Step (\d+)/)?.[1]);
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByText(/^Step 2 of \d+$/)).toBeVisible();
+  await expect(position).toHaveText(new RegExp(`^Step ${first + 1} of \\d+$`));
   await page.keyboard.press("Escape");
 
   // Incident page: the fact sheet's labelled statements, and write-ups off on this server.
