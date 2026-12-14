@@ -11,6 +11,7 @@ export const ERROR_CODES = [
   "rate_limited",
   "conflict",
   "internal",
+  "unavailable",
 ] as const;
 
 export const errorCodeSchema = z.enum(ERROR_CODES);

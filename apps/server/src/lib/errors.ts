@@ -11,6 +11,7 @@ export const STATUS_BY_CODE: Record<ErrorCode, ContentfulStatusCode> = {
   rate_limited: 429,
   conflict: 409,
   internal: 500,
+  unavailable: 503,
 };
 
 /** An error that is safe to show to the client: its message must never contain secrets or internals. */

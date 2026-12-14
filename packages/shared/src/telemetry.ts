@@ -5,6 +5,7 @@
  * untrusted. The dashboard renders it as plain text only.
  */
 import { z } from "zod";
+import { analysisSchema } from "./analysis";
 
 export const PAGE_LIMITS = { default: 50, max: 200 } as const;
 
@@ -116,6 +117,10 @@ export const incidentDetailSchema = z.object({
   facts: z.array(factSchema),
   /** The spans the facts cite, so the page can show them without loading the trace. */
   spans: z.array(spanSchema),
+  /** The latest AI write-up, if one was requested. AI-generated: never a fact. */
+  analysis: analysisSchema.nullable(),
+  /** Whether this server can produce AI write-ups at all. */
+  analysis_available: z.boolean(),
 });
 export type IncidentDetail = z.infer<typeof incidentDetailSchema>;
 

@@ -12,6 +12,7 @@
     "db:migrate": "bun src/db/migrate.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@tracelyth/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.3",

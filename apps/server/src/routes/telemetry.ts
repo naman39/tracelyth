@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getIncident, getOverview, getTrace, listIncidents, listTraces } from "../domain/telemetry";
 import { AppError } from "../lib/errors";
 import type { AppEnv } from "../lib/http";
+import { enforceRateLimit } from "../lib/rate-limit";
 import { parseWith } from "../lib/validate";
 import type { RouteContext } from "./context";
 
@@ -29,10 +30,31 @@ export function telemetryRoutes(ctx: RouteContext) {
     return c.json(await listIncidents(ctx.db, c.get("project").id, query));
   });
 
+  const incidentIdParam = (raw: string) => {
+    if (!uuid.safeParse(raw).success) throw new AppError("not_found", "Incident not found");
+    return raw;
+  };
+
   router.get("/incidents/:incidentId", async (c) => {
-    const incidentId = c.req.param("incidentId");
-    if (!uuid.safeParse(incidentId).success) throw new AppError("not_found", "Incident not found");
-    return c.json(await getIncident(ctx.db, c.get("project").id, incidentId));
+    const projectId = c.get("project").id;
+    const incidentId = incidentIdParam(c.req.param("incidentId"));
+    const detail = await getIncident(ctx.db, projectId, incidentId);
+    return c.json({
+      ...detail,
+      analysis: await ctx.analysis.latest(projectId, incidentId),
+      analysis_available: ctx.analysis.available,
+    });
+  });
+
+  // Starts an AI write-up. It runs in the background; poll the incident for the outcome.
+  // The write-up is stored on its own row and never changes the incident.
+  router.post("/incidents/:incidentId/analyses", async (c) => {
+    const incidentId = incidentIdParam(c.req.param("incidentId"));
+    enforceRateLimit(ctx.limiters.analysesByUser, c.get("user").id, (name, value) =>
+      c.header(name, value),
+    );
+    const analysis = await ctx.analysis.request(c.get("project").id, incidentId, c.get("user").id);
+    return c.json({ analysis }, 202);
   });
 
   return router;

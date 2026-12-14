@@ -288,9 +288,17 @@ export const incidentAnalyses = pgTable(
     result: jsonb("result").$type<JsonObject>(),
     evidenceSpanIds: text("evidence_span_ids").array().notNull().default(sql`'{}'::text[]`),
     failureReason: text("failure_reason"),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
     requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     completedAt: tz("completed_at"),
   },
-  (t) => [index("incident_analyses_incident_idx").on(t.incidentId, t.createdAt.desc())],
+  (t) => [
+    index("incident_analyses_incident_idx").on(t.incidentId, t.createdAt.desc()),
+    // At most one write-up in progress per incident, even when requests race.
+    uniqueIndex("incident_analyses_one_pending_uq")
+      .on(t.incidentId)
+      .where(sql`${t.status} = 'pending'`),
+  ],
 );

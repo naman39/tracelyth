@@ -212,11 +212,8 @@ export async function listIncidents(db: Database, projectId: string, query: Inci
   };
 }
 
-export async function getIncident(
-  db: Database,
-  projectId: string,
-  incidentId: string,
-): Promise<IncidentDetail> {
+/** An incident with its trace, all the trace's spans and the fact sheet. Project-scoped. */
+export async function loadIncidentContext(db: Database, projectId: string, incidentId: string) {
   const [found] = await incidentQuery(db)
     .where(and(eq(securityIncidents.projectId, projectId), eq(securityIncidents.id, incidentId)))
     .limit(1);
@@ -229,7 +226,21 @@ export async function getIncident(
     .limit(1);
   if (!traceRow) throw new AppError("not_found", "Incident not found");
   const spanList = await traceSpans(db, traceRow.id);
-  const facts = buildFacts(incident, spanList);
+  return { incident, traceRow, spans: spanList, facts: buildFacts(incident, spanList) };
+}
+
+/** Incident detail without the AI write-up, which the route adds. */
+export async function getIncident(
+  db: Database,
+  projectId: string,
+  incidentId: string,
+): Promise<Omit<IncidentDetail, "analysis" | "analysis_available">> {
+  const {
+    incident,
+    traceRow,
+    spans: spanList,
+    facts,
+  } = await loadIncidentContext(db, projectId, incidentId);
   const cited = new Set(facts.flatMap((f) => f.span_ids));
   return {
     incident,

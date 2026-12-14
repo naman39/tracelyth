@@ -1,5 +1,6 @@
 import type { Config } from "../config";
 import type { Database } from "../db/client";
+import type { AnalysisService } from "../domain/analysis/service";
 import type { Logger } from "../lib/logger";
 import { createRateLimiter, type RateLimiter } from "../lib/rate-limit";
 
@@ -15,6 +16,8 @@ export interface Limiters {
   apiByUser: RateLimiter;
   ingestByIp: RateLimiter;
   ingestByKey: RateLimiter;
+  /** AI write-ups cost money: a low per-user cap. */
+  analysesByUser: RateLimiter;
 }
 
 /** Everything a router needs. Limiters are per app instance so tests stay isolated. */
@@ -23,6 +26,7 @@ export interface RouteContext {
   config: RouteConfig;
   logger: Logger;
   limiters: Limiters;
+  analysis: AnalysisService;
 }
 
 export function createLimiters(): Limiters {
@@ -34,5 +38,6 @@ export function createLimiters(): Limiters {
     apiByUser: createRateLimiter({ limit: 600, windowMs: minute }),
     ingestByIp: createRateLimiter({ limit: 1200, windowMs: minute }),
     ingestByKey: createRateLimiter({ limit: 600, windowMs: minute }),
+    analysesByUser: createRateLimiter({ limit: 20, windowMs: 60 * minute }),
   };
 }

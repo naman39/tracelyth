@@ -4,6 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import type { Config } from "./config";
 import type { Database } from "./db/client";
+import { type AnalysisService, createAnalysisService } from "./domain/analysis/service";
 import { AppError, errorBody } from "./lib/errors";
 import {
   type AppEnv,
@@ -29,6 +30,8 @@ export interface AppDeps {
   /** Defaults to fresh in-memory limiters; tests may pass tighter ones. */
   limiters?: Limiters;
   version: string;
+  /** AI write-ups. Defaults to a service with no model, which refuses every request. */
+  analysis?: AnalysisService;
   /** Resolves true when the database answers a trivial query. Must not throw. */
   checkDatabase: () => Promise<boolean>;
 }
@@ -87,6 +90,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     config,
     logger,
     limiters: deps.limiters ?? createLimiters(),
+    analysis: deps.analysis ?? createAnalysisService({ db: deps.db, logger, model: null }),
   };
   app.use("/api/*", requireSameOrigin(config.APP_ORIGIN));
   app.route("/api/auth", authRoutes(routeContext));

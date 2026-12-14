@@ -23,6 +23,10 @@ const envSchema = z
     SIGNUP_INVITE_CODE: z.string().min(8, "must be at least 8 characters").optional(),
     /** Set when running behind a reverse proxy that appends X-Forwarded-For. */
     TRUST_PROXY: booleanFromEnv,
+    /** AI write-ups. Defaults to "anthropic" when ANTHROPIC_API_KEY is set, otherwise "off". */
+    ANALYSIS_PROVIDER: z.enum(["anthropic", "off"]).optional(),
+    ANALYSIS_MODEL: z.string().min(1).default("claude-opus-5-5"),
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
     SESSION_TTL_HOURS: z.coerce
       .number()
       .int()
@@ -51,4 +55,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new Error(`Invalid configuration: ${problems}`);
   }
   return parsed.data;
+}
+
+/** Which model provider backs AI write-ups, if any. */
+export function analysisProvider(config: Config): "anthropic" | "off" {
+  return config.ANALYSIS_PROVIDER ?? (config.ANTHROPIC_API_KEY ? "anthropic" : "off");
 }
