@@ -47,8 +47,9 @@ test("a user investigates the blocked run, then manages keys and policies", asyn
 
   // Trace page: the incident band, the blocked step, and keyboard replay.
   await expect(page.getByText('Tool "read_internal_document" was blocked')).toBeVisible();
+  // The step list is nested, so match the blocked step by its own accessible name.
   await expect(
-    page.getByRole("listitem").filter({ hasText: "read_internal_document" }),
+    page.getByRole("button", { name: "Tool call, blocked read_internal_document" }),
   ).toHaveCount(1);
   await page.getByRole("heading", { name: "research-agent" }).click();
   await page.keyboard.press("ArrowRight");
@@ -75,7 +76,7 @@ test("a user investigates the blocked run, then manages keys and policies", asyn
   await page.getByRole("button", { name: "I've saved it" }).click();
   await expect(page.getByLabel("New API key")).toHaveCount(0);
   const keyRow = page.getByRole("row").filter({ hasText: "browser-smoke" });
-  await keyRow.getByRole("button", { name: "Revoke" }).click();
+  await keyRow.getByRole("button", { name: "Revoke", exact: true }).click();
   await keyRow.getByRole("button", { name: "Revoke key" }).click();
   await expect(keyRow).toContainText("Revoked");
 
@@ -85,7 +86,7 @@ test("a user investigates the blocked run, then manages keys and policies", asyn
     .getByRole("link", { name: "Policies" })
     .click();
   const policy = () => page.getByRole("listitem").filter({ hasText: "no-internal-documents" });
-  await expect(policy().getByRole("button", { name: "Block" })).toHaveAttribute(
+  await expect(policy().getByRole("button", { name: "Block", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -99,8 +100,8 @@ test("a user investigates the blocked run, then manages keys and policies", asyn
     "aria-pressed",
     "true",
   );
-  await policy().getByRole("button", { name: "Block" }).click();
-  await expect(policy().getByRole("button", { name: "Block" })).toHaveAttribute(
+  await policy().getByRole("button", { name: "Block", exact: true }).click();
+  await expect(policy().getByRole("button", { name: "Block", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
