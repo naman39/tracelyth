@@ -8,7 +8,7 @@ Built for GenHacks 2026, track: AI, Agentic Systems, Cybersecurity, and Dev Tool
 
 ## Status
 
-**Phases 1–4 and 7 complete** (the demo agent was built before the dashboard, as planned). Working today:
+**Phases 1–5 and 7 complete** (the demo agent was built before the dashboard, as planned). Working today:
 
 - Accounts: invite-gated sign-up, log-in, log-out, server-side sessions.
 - Projects and project API keys (create, list, revoke; keys stored only as hashes).
@@ -28,7 +28,13 @@ Built for GenHacks 2026, track: AI, Agentic Systems, Cybersecurity, and Dev Tool
   - a scripted mode, labelled in every trace, for CI and as a fallback;
   - a golden-path test in CI that proves the injected request is blocked and the canary is stored nowhere.
 
-Not built yet: the dashboard UI (Phase 5) and incident analysis (Phase 6). Until the dashboard exists, traces, incidents and policies can only be seen through the API or the database.
+- Dashboard ([design notes](docs/design/dashboard.md)):
+  - sign-up and log-in, projects, API keys (shown once) and policies (enable, disable, block or flag, add as JSON);
+  - a trace list with filters, and a trace page with a span tree and waterfall, an inspector, and a read-only replay (step with the arrow keys);
+  - an incident list, and an incident page with a deterministic fact sheet in which each statement is labelled as observed, policy violation, blocked (reported by SDK) or inferred;
+  - recorded content is always shown as plain text, and scripted runs are labelled as synthetic.
+
+Not built yet: the AI incident write-up (Phase 6) and deployment (Phase 8). Until the dashboard exists, traces, incidents and policies can only be seen through the API or the database.
 
 - [Phase 0: product requirements and technical plan](docs/plan/phase-0.md)
 - [Threat model](docs/security/threat-model.md)
@@ -38,7 +44,7 @@ Not built yet: the dashboard UI (Phase 5) and incident analysis (Phase 6). Until
 | Path | What it is |
 |---|---|
 | `apps/server` | Bun + Hono API (`/v1` for the SDK, `/api` for the dashboard). Also serves the built dashboard. Drizzle schema and migrations live in `src/db` and `drizzle/`. |
-| `apps/web` | Vite + React + Tailwind dashboard |
+| `apps/web` | Vite + React + Tailwind dashboard. `TRACELYTH_FIXTURES=1 bun run dev` runs it on recorded demo data, without a database |
 | `packages/shared` | Zod schemas and types shared by server and web |
 | `sdk/python` | Python SDK (`tracelyth`) |
 | `examples/research-agent` | Synthetic demo agent, corpus and policies |

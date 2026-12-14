@@ -1,59 +1,90 @@
 @import "tailwindcss";
+@import "@fontsource/schibsted-grotesk/400.css";
+@import "@fontsource/schibsted-grotesk/500.css";
+@import "@fontsource/schibsted-grotesk/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
 
-@custom-variant dark (&:is(.dark *));
+/* The case file: cool paper, ink, and one loud element, the evidence tape (docs/design/dashboard.md). */
+@theme {
+  --color-paper: #f3f5f7;
+  --color-surface: #ffffff;
+  --color-ink: #18202b;
+  --color-graphite: #5b6675;
+  --color-rule: #d5dbe2;
+  --color-cobalt: #2f4fd8;
+  --color-teal: #0f766e;
+  --color-tape: #f2c200;
+  --color-alarm: #b42318;
+  --color-slate: #8a94a3;
 
-/* Dark-first palette: graphite neutrals, restrained green, red for confirmed violations, amber for warnings. */
-:root {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.96 0 0);
-  --card: oklch(0.18 0 0);
-  --card-foreground: oklch(0.96 0 0);
-  --muted: oklch(0.22 0 0);
-  --muted-foreground: oklch(0.68 0 0);
-  --border: oklch(0.27 0 0);
-  --input: oklch(0.27 0 0);
-  --ring: oklch(0.72 0.17 150);
-  --primary: oklch(0.72 0.17 150);
-  --primary-foreground: oklch(0.15 0 0);
-  --success: oklch(0.72 0.17 150);
-  --warning: oklch(0.8 0.15 80);
-  --danger: oklch(0.65 0.22 25);
-  --radius: 0.5rem;
-}
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --color-danger: var(--danger);
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 4px);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --radius-sm: 4px;
+  --radius-md: 6px;
 }
 
 @layer base {
   * {
-    border-color: var(--color-border);
+    border-color: var(--color-rule);
   }
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
   body {
-    background: var(--color-background);
-    color: var(--color-foreground);
+    background: var(--color-paper);
+    color: var(--color-ink);
     font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-cobalt);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+}
+
+@layer components {
+  /* Evidence tape: the one bold device, reserved for blocked calls and violations. */
+  .tape {
+    background-color: var(--color-tape);
+    background-image: repeating-linear-gradient(
+      -45deg,
+      transparent 0 7px,
+      var(--color-ink) 7px 10px
+    );
+  }
+  .tape-edge {
+    border-image: repeating-linear-gradient(
+        -45deg,
+        var(--color-tape) 0 7px,
+        var(--color-ink) 7px 10px
+      )
+      12;
+  }
+  .recorded {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must override utility classes */
+    transition-duration: 0ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must override utility classes */
+    animation-duration: 0ms !important;
   }
 }

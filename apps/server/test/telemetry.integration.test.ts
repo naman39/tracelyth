@@ -146,6 +146,36 @@ describe.skipIf(!databaseUrl)("dashboard read API", () => {
     expect(detail.trace.metadata["tracelyth.llm_mode"]).toBe("scripted");
   });
 
+  test("keeps the order of steps within the same millisecond", async () => {
+    const key = (await alice.createKey(project, "order")).key;
+    const t = traceId(50);
+    const step = (id: string, time: string) => ({
+      trace_id: t,
+      span_id: id,
+      parent_span_id: null,
+      name: id,
+      kind: "custom",
+      status: "ok",
+      start_time: time,
+      end_time: time,
+    });
+    // Span ids sort the opposite way to the times, so a tie-break on id would reorder them.
+    const res = await app.request("/v1/ingest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        sdk,
+        spans: [
+          step("ffffffffffffff01", "2026-12-14T12:00:00.000100Z"),
+          step("0000000000000002", "2026-12-14T12:00:00.000900Z"),
+        ],
+      }),
+    });
+    expect(res.status).toBe(200);
+    const detail = (await (await alice.get(`${base()}/traces/${t}`)).json()) as TraceDetail;
+    expect(detail.spans.map((s) => s.span_id)).toEqual(["ffffffffffffff01", "0000000000000002"]);
+  });
+
   test("returns stored content as data, unchanged", async () => {
     const detail = (await (
       await alice.get(`${base()}/traces/${traceId(1)}`)
@@ -157,7 +187,9 @@ describe.skipIf(!databaseUrl)("dashboard read API", () => {
     const list = (await (await alice.get(`${base()}/incidents`)).json()) as {
       data: { id: string; trace_id: string }[];
     };
-    expect(list.data.map((i) => i.id)).toEqual([INCIDENT_ID]);
+    // The dashboard uses the server's id, not the SDK's incident_id.
+    expect(list.data).toHaveLength(1);
+    const incidentId = list.data[0]?.id ?? "";
     expect(list.data[0]?.trace_id).toBe(traceId(3));
     expect(
       (
@@ -168,7 +200,7 @@ describe.skipIf(!databaseUrl)("dashboard read API", () => {
     ).toEqual([]);
 
     const detail = (await (
-      await alice.get(`${base()}/incidents/${INCIDENT_ID}`)
+      await alice.get(`${base()}/incidents/${incidentId}`)
     ).json()) as IncidentDetail;
     expect(detail.facts.map((f) => f.kind)).toContain("violation");
     expect(detail.facts.map((f) => f.kind)).toContain("blocked");
@@ -183,11 +215,16 @@ describe.skipIf(!databaseUrl)("dashboard read API", () => {
   });
 
   test("other users and bad ids get 404", async () => {
+    const { data } = (await (await alice.get(`${base()}/incidents`)).json()) as {
+      data: { id: string }[];
+    };
+    const realIncident = data[0]?.id ?? "";
+    expect((await alice.get(`${base()}/incidents/${realIncident}`)).status).toBe(200);
     for (const path of [
       `${base()}/traces`,
       `${base()}/traces/${traceId(3)}`,
       `${base()}/incidents`,
-      `${base()}/incidents/${INCIDENT_ID}`,
+      `${base()}/incidents/${realIncident}`,
       `${base()}/overview`,
     ]) {
       expect((await mallory.get(path)).status).toBe(404);

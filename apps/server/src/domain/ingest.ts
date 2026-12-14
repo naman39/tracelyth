@@ -104,8 +104,10 @@ export async function ingestBatch(
               name: span.name,
               kind: span.kind,
               status: span.status,
-              startedAt: new Date(started),
-              endedAt: new Date(ended),
+              // Stored from the original strings: a JS Date would drop the microseconds,
+              // and fast steps would then tie and lose their order.
+              startedAt: sql`${span.start_time}::timestamptz`,
+              endedAt: sql`${span.end_time}::timestamptz`,
               durationMs: Math.min(MAX_INT, Math.max(0, Math.round(ended - started))),
               model: span.model,
               toolName: span.tool_name,
