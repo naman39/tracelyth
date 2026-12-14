@@ -8,7 +8,7 @@ Built for GenHacks 2026, track: AI, Agentic Systems, Cybersecurity, and Dev Tool
 
 ## Status
 
-**Phases 1–5 and 7 complete** (the demo agent was built before the dashboard, as planned). Working today:
+**Phases 1–8 complete** (the demo agent was built before the dashboard, as planned). Working today:
 
 - Accounts: invite-gated sign-up, log-in, log-out, server-side sessions.
 - Projects and project API keys (create, list, revoke; keys stored only as hashes).
@@ -39,10 +39,15 @@ Built for GenHacks 2026, track: AI, Agentic Systems, Cybersecurity, and Dev Tool
   - the server rejects any answer that breaks the schema or cites a step it wasn't shown, and a write-up can never change an incident;
   - it is off unless `ANTHROPIC_API_KEY` is set. It has been tested with a scripted stand-in model, not yet against the real API.
 
-Not built yet: deployment (Phase 8).
+- Testing and review:
+  - a browser test drives the built dashboard in CI (log in, investigate, keys, policies, log out);
+  - the golden path also checks that the server log holds no keys, passwords, session tokens or recorded content;
+  - a [security review](docs/security/review-phase-8.md) against the threat model's checklist.
+- Deployment: [Render (Docker) with Neon Postgres](docs/deploy.md), both on free plans, described in [`render.yaml`](render.yaml). A public instance is not up yet; deploying needs your accounts.
 
 - [Phase 0: product requirements and technical plan](docs/plan/phase-0.md)
-- [Threat model](docs/security/threat-model.md)
+- [Threat model](docs/security/threat-model.md) and [Phase 8 security review](docs/security/review-phase-8.md)
+- [Deploying](docs/deploy.md)
 
 ## Repository layout
 
@@ -55,6 +60,7 @@ Not built yet: deployment (Phase 8).
 | `examples/research-agent` | Synthetic demo agent, corpus and policies |
 | `scripts/demo` | `seed.sh`: creates the demo project, API key and policies on a server |
 | `scripts/e2e` | End-to-end checks against a real server and database (run in CI): SDK smoke test and demo golden path |
+| `tests/browser` | Playwright smoke test of the dashboard, run by the golden path in CI |
 | `spec` | Language-neutral conformance vectors for guard policies |
 | `docs` | Plan, threat model, later API and SDK docs |
 

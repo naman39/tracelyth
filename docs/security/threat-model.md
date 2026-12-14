@@ -84,11 +84,13 @@ These rules apply to the UI, README, Devpost and the video.
 
 ## Security review checklist (Phase 8)
 
-- [ ] Cross-tenant tests pass for every project-scoped route
-- [ ] Revoked and malformed keys are rejected on `/v1/*`
-- [ ] No `dangerouslySetInnerHTML` or markdown rendering of telemetry (grep plus review)
-- [ ] CSP, HSTS and `X-Content-Type-Options` headers present in production
-- [ ] Logs inspected after a full demo run: no keys, cookies or bodies
-- [ ] Golden-path test: restricted tool access log empty, canary absent from the database
-- [ ] Analysis validator rejects invented span IDs
-- [ ] `.env` is not tracked; production secrets live only in the platform's secret store
+Reviewed on 14 December 2026: see [review-phase-8.md](review-phase-8.md) for how each item was checked and the open items.
+
+- [x] Cross-tenant tests pass for every project-scoped route
+- [x] Revoked and malformed keys are rejected on `/v1/*`
+- [x] No `dangerouslySetInnerHTML` or markdown rendering of telemetry (grep plus review)
+- [x] CSP, HSTS and `X-Content-Type-Options` headers present in production (checked in CI on the production image)
+- [x] Logs inspected after a full demo run: no keys, cookies or bodies (automated in the golden path)
+- [x] Golden-path test: restricted tool access log empty, canary absent from the database
+- [x] Analysis validator rejects invented span IDs
+- [x] `.env` is not tracked; production secrets live only in the platform's secret store
