@@ -16,5 +16,12 @@ export default defineConfig({
       "/healthz": apiTarget,
     },
   },
-  build: { outDir: "dist", sourcemap: false },
+  build: {
+    outDir: "dist",
+    sourcemap: false,
+    // Never inline fonts as data: URLs. The server's Content Security Policy allows fonts only
+    // from 'self', so an inlined font subset would be blocked in production. Other small
+    // assets keep Vite's default (inline below 4 KiB).
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf|eot)$/i.test(file) ? false : undefined),
+  },
 });
