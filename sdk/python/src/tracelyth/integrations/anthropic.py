@@ -31,10 +31,19 @@ SPAN_NAME = "anthropic.messages.create"
 
 
 def instrument(tl: Tracelyth, client: object) -> None:
+    """Wraps `client.messages.create` and, when present, `client.beta.messages.create`."""
     messages = getattr(client, "messages", None)
-    original = getattr(messages, "create", None)
-    if messages is None or not callable(original):
+    if messages is None or not callable(getattr(messages, "create", None)):
         raise TypeError("instrument_anthropic() expects an anthropic.Anthropic or AsyncAnthropic")
+    _wrap(tl, client, "messages")
+    beta = getattr(client, "beta", None)
+    if beta is not None and callable(getattr(getattr(beta, "messages", None), "create", None)):
+        _wrap(tl, beta, "messages")
+
+
+def _wrap(tl: Tracelyth, owner: object, attribute: str) -> None:
+    messages = getattr(owner, attribute)
+    original = messages.create
     if getattr(original, _MARKER, False):
         return  # already instrumented
 
@@ -57,7 +66,7 @@ def instrument(tl: Tracelyth, client: object) -> None:
         messages.create = create
     except AttributeError as exc:
         raise TypeError("could not instrument this client's messages.create") from exc
-    if getattr(client, "messages", None) is not messages:
+    if getattr(owner, attribute, None) is not messages:
         raise TypeError("this client does not keep its messages resource; cannot instrument it")
 
 
@@ -84,7 +93,7 @@ def _start(tl: Tracelyth, kwargs: dict[str, Any]) -> Span:
         if isinstance(tools, (list, tuple)):
             names = [_field(t, "name") for t in tools]
             span.set_attribute("llm.tools", [n for n in names if isinstance(n, str)])
-        request: dict[str, Any] = {"messages": kwargs.get("messages")}
+        request: dict[str, Any] = {"messages": _request_messages(kwargs.get("messages"))}
         if kwargs.get("system") is not None:
             request["system"] = kwargs["system"]
         span.set_input(request)
@@ -150,6 +159,31 @@ def _block(block: Any) -> dict[str, Any]:
         }
     # thinking, redacted_thinking, server tool results and anything newer: type only.
     return {"type": kind if isinstance(kind, str) else "unknown"}
+
+
+def _request_messages(messages: Any) -> Any:
+    """The request's messages, with replayed thinking blocks reduced to their type.
+
+    Agent loops send earlier assistant turns back, thinking blocks included. Their
+    signatures are opaque and their text is model reasoning: neither is recorded.
+    """
+    if not isinstance(messages, (list, tuple)):
+        return messages
+    result: list[Any] = []
+    for message in messages:
+        content = _field(message, "content")
+        if not isinstance(content, (list, tuple)):
+            result.append(message)
+            continue
+        blocks = [
+            {"type": _field(b, "type")} if _field(b, "type") in _HIDDEN_BLOCKS else b
+            for b in content
+        ]
+        result.append({"role": _field(message, "role"), "content": blocks})
+    return result
+
+
+_HIDDEN_BLOCKS = frozenset({"thinking", "redacted_thinking"})
 
 
 def _field(obj: Any, name: str) -> Any:

@@ -183,3 +183,49 @@ def test_real_sdk_sync_and_async(tl: Tracelyth, recorder: Recorder) -> None:
     assert len(llm_spans) == 2
     for span in llm_spans:
         assert_llm_span(span)
+
+
+def test_real_sdk_beta_messages_with_a_replayed_thinking_block(
+    tl: Tracelyth, recorder: Recorder
+) -> None:
+    """beta.messages.create is instrumented, and replayed thinking is never recorded."""
+    anthropic = pytest.importorskip("anthropic")
+    httpx2 = pytest.importorskip("httpx2")
+    sent: list[dict[str, Any]] = []
+
+    def handler(request: Any) -> Any:
+        sent.append(json.loads(request.content))
+        return httpx2.Response(200, json=RESPONSE)
+
+    client = anthropic.Anthropic(
+        api_key="sk-ant-test-not-a-real-key",
+        http_client=httpx2.Client(transport=httpx2.MockTransport(handler)),
+        max_retries=0,
+    )
+    tl.instrument_anthropic(client)
+    first = client.beta.messages.create(**REQUEST)
+    follow_up = {
+        **REQUEST,
+        "messages": [
+            *REQUEST["messages"],
+            {"role": "assistant", "content": first.content},
+            {
+                "role": "user",
+                "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "ok"}],
+            },
+        ],
+    }
+    client.beta.messages.create(**follow_up)
+    tl.flush(2)
+
+    # The API still receives the thinking block unchanged...
+    assert sent[1]["messages"][1]["content"][0]["signature"] == "sig"
+    # ...but the recorded request keeps only its type.
+    spans = [s for s in recorder.spans if s["kind"] == "llm"]
+    assert len(spans) == 2
+    replayed = spans[1]["input"]["messages"][1]
+    assert replayed["role"] == "assistant"
+    assert replayed["content"][0] == {"type": "thinking"}
+    assert replayed["content"][2]["name"] == "lookup_order"
+    assert "private reasoning text" not in json.dumps(recorder.bodies)
+    assert '"sig"' not in json.dumps(spans)

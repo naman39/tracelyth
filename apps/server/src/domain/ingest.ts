@@ -187,7 +187,8 @@ export async function ingestBatch(
         group by trace_pk
       ),
       roots as (
-        select distinct on (trace_pk) trace_pk, span_id, name, status, ended_at, duration_ms
+        select distinct on (trace_pk) trace_pk, span_id, name, status, ended_at, duration_ms,
+               attributes
         from spans where trace_pk in (${pks}) and parent_span_id is null
         order by trace_pk, started_at asc, span_id asc
       )
@@ -199,6 +200,8 @@ export async function ingestBatch(
         blocked_count = agg.blocked_count,
         root_span_id = roots.span_id,
         agent_name = coalesce(roots.name, t.agent_name),
+        -- Trace metadata is the root span's attributes (for example tracelyth.llm_mode).
+        metadata = coalesce(roots.attributes, t.metadata),
         status = case
           when roots.status is null then 'running'::run_status
           when roots.status = 'ok' then 'ok'::run_status

@@ -105,6 +105,44 @@ jobs:
         working-directory: sdk/python
       - run: scripts/e2e/sdk-smoke.sh
 
+  demo:
+    name: Demo agent golden path
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: tracelyth
+          POSTGRES_PASSWORD: tracelyth
+          POSTGRES_DB: tracelyth_demo
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U tracelyth -d tracelyth_demo"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://tracelyth:tracelyth@localhost:5432/tracelyth_demo
+    defaults:
+      run:
+        working-directory: examples/research-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --upgrade uv
+      - run: bun install --frozen-lockfile
+        working-directory: .
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+      - run: scripts/e2e/demo-golden.sh
+        working-directory: .
+
   docker:
     name: Docker image
     runs-on: ubuntu-latest

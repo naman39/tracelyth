@@ -8,7 +8,7 @@ Built for GenHacks 2026, track: AI, Agentic Systems, Cybersecurity, and Dev Tool
 
 ## Status
 
-**Phase 4 (guard and policies) complete.** Working today:
+**Phases 1–4 and 7 complete** (the demo agent was built before the dashboard, as planned). Working today:
 
 - Accounts: invite-gated sign-up, log-in, log-out, server-side sessions.
 - Projects and project API keys (create, list, revoke; keys stored only as hashes).
@@ -17,14 +17,18 @@ Built for GenHacks 2026, track: AI, Agentic Systems, Cybersecurity, and Dev Tool
   - tracing of agent runs and of LLM, tool and retrieval steps (sync, async and threads);
   - client-side redaction and capture modes;
   - a background exporter that fails open;
-  - instrumentation for Anthropic `messages.create`.
+  - instrumentation for Anthropic `messages.create` and `beta.messages.create`.
 - [Guard policies](docs/sdk/policies.md):
   - `tool_access` and `resource_access` policies, managed through the API and served to SDKs by `GET /v1/policies` with ETags;
   - `@tl.tool` checks them before a tool runs, blocking with `ToolBlockedError` and reporting incidents;
   - enforcement fails closed;
   - behaviour is pinned by [`spec/policy-vectors.json`](spec/policy-vectors.json).
+- [Demo agent](examples/research-agent/README.md), all synthetic:
+  - a Claude research assistant over a fictional corpus that contains one prompt-injected document;
+  - a scripted mode, labelled in every trace, for CI and as a fallback;
+  - a golden-path test in CI that proves the injected request is blocked and the canary is stored nowhere.
 
-Not built yet: the dashboard UI (Phase 5), incident analysis (Phase 6) and the demo agent (Phase 7). Until the dashboard exists, traces, incidents and policies can only be seen through the API or the database.
+Not built yet: the dashboard UI (Phase 5) and incident analysis (Phase 6). Until the dashboard exists, traces, incidents and policies can only be seen through the API or the database.
 
 - [Phase 0: product requirements and technical plan](docs/plan/phase-0.md)
 - [Threat model](docs/security/threat-model.md)
@@ -37,7 +41,9 @@ Not built yet: the dashboard UI (Phase 5), incident analysis (Phase 6) and the d
 | `apps/web` | Vite + React + Tailwind dashboard |
 | `packages/shared` | Zod schemas and types shared by server and web |
 | `sdk/python` | Python SDK (`tracelyth`) |
-| `scripts/e2e` | End-to-end check: the SDK against a real server and database (run in CI) |
+| `examples/research-agent` | Synthetic demo agent, corpus and policies |
+| `scripts/demo` | `seed.sh`: creates the demo project, API key and policies on a server |
+| `scripts/e2e` | End-to-end checks against a real server and database (run in CI): SDK smoke test and demo golden path |
 | `spec` | Language-neutral conformance vectors for guard policies |
 | `docs` | Plan, threat model, later API and SDK docs |
 

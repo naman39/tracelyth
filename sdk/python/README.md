@@ -45,9 +45,12 @@ token usage (prompt tokens include cache reads and writes, which also appear as 
 the stop reason, the tool names offered, the request messages and system prompt, and the
 response's text and `tool_use` blocks.
 
-Thinking blocks are recorded as `{"type": "thinking"}` with no text: Tracelyth does not
+`client.beta.messages.create(...)` is instrumented the same way.
+
+Thinking blocks are recorded as `{"type": "thinking"}` with no text or signature, both in
+responses and when an agent loop sends them back in a later request: Tracelyth does not
 collect model reasoning. Calls made with `stream=True` are marked, but their output and usage
-are not recorded. `client.beta.messages` is not instrumented.
+are not recorded.
 
 ## Guarded tools
 

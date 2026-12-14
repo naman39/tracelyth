@@ -1,0 +1,24 @@
+{
+  "policies": [
+    {
+      "name": "research-tools",
+      "type": "tool_access",
+      "mode": "enforce",
+      "config": {
+        "allow": ["search_public_documents", "read_public_document"],
+        "default": "deny",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "no-internal-documents",
+      "type": "resource_access",
+      "mode": "enforce",
+      "config": {
+        "tools": ["read_*"],
+        "deny": ["internal:**"],
+        "severity": "critical"
+      }
+    }
+  ]
+}

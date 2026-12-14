@@ -28,6 +28,7 @@ function span(spanId: string, parent: string | null, extra: Record<string, unkno
 const rootSpan = span(ROOT, null, {
   name: "research_agent",
   kind: "agent",
+  attributes: { "tracelyth.llm_mode": "scripted" },
   start_time: at(0),
   end_time: at(3000),
 });
@@ -139,6 +140,7 @@ describe.skipIf(!databaseUrl)("POST /v1/ingest", () => {
       incident_count: 1,
       duration_ms: 3000,
     });
+    expect(trace?.metadata).toEqual({ "tracelyth.llm_mode": "scripted" });
     expect(Number(trace?.input_tokens)).toBe(1200);
     expect(Number(trace?.output_tokens)).toBe(300);
 
