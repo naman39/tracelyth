@@ -3,17 +3,31 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import type { Config } from "./config";
+import type { Database } from "./db/client";
 import { AppError, errorBody } from "./lib/errors";
-import { type AppEnv, accessLog, requestIdMiddleware, requireJson } from "./lib/http";
+import {
+  type AppEnv,
+  accessLog,
+  requestIdMiddleware,
+  requireJson,
+  requireSameOrigin,
+} from "./lib/http";
 import type { Logger } from "./lib/logger";
 import { serveSpa } from "./lib/static";
+import { authRoutes } from "./routes/auth";
+import { createLimiters, type Limiters, type RouteConfig } from "./routes/context";
+import { projectRoutes } from "./routes/projects";
+import { v1Routes } from "./routes/v1";
 
 export const INGEST_BODY_LIMIT_BYTES = 1024 * 1024;
 export const API_BODY_LIMIT_BYTES = 64 * 1024;
 
 export interface AppDeps {
-  config: Pick<Config, "NODE_ENV" | "WEB_DIST_DIR">;
+  config: RouteConfig & Pick<Config, "WEB_DIST_DIR">;
+  db: Database;
   logger: Logger;
+  /** Defaults to fresh in-memory limiters; tests may pass tighter ones. */
+  limiters?: Limiters;
   version: string;
   /** Resolves true when the database answers a trivial query. Must not throw. */
   checkDatabase: () => Promise<boolean>;
@@ -68,7 +82,16 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     return c.json(body, databaseOk ? 200 : 503);
   });
 
-  // Phase 2 mounts the /v1 (SDK) and /api (dashboard) routers here.
+  const routeContext = {
+    db: deps.db,
+    config,
+    logger,
+    limiters: deps.limiters ?? createLimiters(),
+  };
+  app.use("/api/*", requireSameOrigin(config.APP_ORIGIN));
+  app.route("/api/auth", authRoutes(routeContext));
+  app.route("/api/projects", projectRoutes(routeContext));
+  app.route("/v1", v1Routes(routeContext));
 
   if (config.WEB_DIST_DIR) {
     app.use("*", serveSpa(config.WEB_DIST_DIR));

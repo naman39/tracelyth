@@ -3,6 +3,7 @@ import { z } from "zod";
 /** Every error the API can return. The HTTP status for each lives in the server. */
 export const ERROR_CODES = [
   "unauthorized",
+  "forbidden",
   "not_found",
   "validation_failed",
   "payload_too_large",

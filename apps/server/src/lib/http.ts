@@ -2,7 +2,31 @@ import type { MiddlewareHandler } from "hono";
 import { AppError } from "./errors";
 import type { Logger } from "./logger";
 
-export type AppEnv = { Variables: { requestId: string } };
+export interface SessionUser {
+  id: string;
+  email: string;
+}
+
+export interface AuthorisedProject {
+  id: string;
+  name: string;
+  description: string | null;
+  createdAt: Date;
+}
+
+export interface AuthenticatedKey {
+  id: string;
+  projectId: string;
+}
+
+export type AppEnv = {
+  Variables: {
+    requestId: string;
+    user: SessionUser;
+    project: AuthorisedProject;
+    apiKey: AuthenticatedKey;
+  };
+};
 
 /**
  * Always generates the request ID server-side. Client-supplied IDs are ignored
@@ -31,6 +55,7 @@ export function accessLog(logger: Logger): MiddlewareHandler<AppEnv> {
 }
 
 const METHODS_WITH_BODY = new Set(["POST", "PUT", "PATCH"]);
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** Rejects write requests whose body is not declared as JSON. */
 export const requireJson: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -43,3 +68,19 @@ export const requireJson: MiddlewareHandler<AppEnv> = async (c, next) => {
   }
   await next();
 };
+
+/**
+ * CSRF defence for cookie-authenticated routes: state-changing requests must carry an
+ * Origin header equal to the dashboard's origin. Complements SameSite=Lax cookies.
+ */
+export function requireSameOrigin(appOrigin: string | undefined): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    if (!SAFE_METHODS.has(c.req.method)) {
+      const expected = appOrigin ?? new URL(c.req.url).origin;
+      if (c.req.header("origin") !== expected) {
+        throw new AppError("forbidden", "Cross-origin request rejected");
+      }
+    }
+    await next();
+  };
+}

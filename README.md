@@ -8,7 +8,13 @@ Built for GenHacks 2026, track: AI, Agentic Systems, Cybersecurity, and Dev Tool
 
 ## Status
 
-**Phase 1 (foundation) complete.** The project skeleton, database schema, CI and Docker image exist. No product features work yet: tracing, the SDK, policy enforcement and the dashboard are built in Phases 2–7.
+**Phase 2 (ingestion and storage) complete.** Working today, through the HTTP API only:
+
+- Accounts: invite-gated sign-up, log-in, log-out, server-side sessions.
+- Projects and project API keys (create, list, revoke; keys stored only as hashes).
+- `POST /v1/ingest`: authenticated, validated, idempotent and order-tolerant storage of spans and security incidents, with per-trace aggregates.
+
+Not built yet: the Python SDK (Phase 3), policy enforcement (Phase 4), the dashboard UI (Phase 5), incident analysis (Phase 6) and the demo agent (Phase 7).
 
 - [Phase 0: product requirements and technical plan](docs/plan/phase-0.md)
 - [Threat model](docs/security/threat-model.md)

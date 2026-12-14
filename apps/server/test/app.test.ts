@@ -2,21 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type AppDeps, createApp, INGEST_BODY_LIMIT_BYTES } from "../src/app";
+import { INGEST_BODY_LIMIT_BYTES } from "../src/app";
 import { AppError } from "../src/lib/errors";
-import { createLogger } from "../src/lib/logger";
-
-const silentLogger = createLogger("error", () => {});
-
-function makeApp(overrides: Partial<AppDeps> = {}) {
-  return createApp({
-    config: { NODE_ENV: "test", WEB_DIST_DIR: undefined },
-    logger: silentLogger,
-    version: "0.0.0-test",
-    checkDatabase: async () => true,
-    ...overrides,
-  });
-}
+import { makeApp, testConfig } from "./helpers";
 
 describe("GET /healthz", () => {
   test("reports ok when the database answers", async () => {
@@ -119,7 +107,7 @@ describe("single-page app serving", () => {
     await rm(outside, { recursive: true, force: true });
   });
 
-  const spaApp = () => makeApp({ config: { NODE_ENV: "test", WEB_DIST_DIR: dist } });
+  const spaApp = () => makeApp({ config: { ...testConfig, WEB_DIST_DIR: dist } });
 
   test("serves built assets with long-lived caching", async () => {
     const res = await spaApp().request("/assets/app.js");

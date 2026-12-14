@@ -3,6 +3,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 export const STATUS_BY_CODE: Record<ErrorCode, ContentfulStatusCode> = {
   unauthorized: 401,
+  forbidden: 403,
   not_found: 404,
   validation_failed: 400,
   payload_too_large: 413,

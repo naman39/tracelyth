@@ -14,7 +14,13 @@ if (config.MIGRATE_ON_START) {
 }
 
 const database = createDatabase(config.DATABASE_URL);
-const app = createApp({ config, logger, version: pkg.version, checkDatabase: database.ping });
+const app = createApp({
+  config,
+  db: database.db,
+  logger,
+  version: pkg.version,
+  checkDatabase: database.ping,
+});
 
 const server = Bun.serve({ port: config.PORT, fetch: app.fetch });
 logger.info("server listening", { port: server.port, env: config.NODE_ENV });

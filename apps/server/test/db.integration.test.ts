@@ -4,24 +4,20 @@
  * CI always sets TEST_DATABASE_URL; locally the suite is skipped (with a warning) when it is absent.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { createDatabase } from "../src/db/client";
+import type { createDatabase } from "../src/db/client";
 import { runMigrations } from "../src/db/migrate";
+import { connectTestDatabase, truncateAll, databaseUrl as url } from "./helpers";
 
-const url = process.env.TEST_DATABASE_URL;
-if (!url) {
-  console.warn("TEST_DATABASE_URL not set: skipping database integration tests");
-}
+type TestDatabase = ReturnType<typeof createDatabase>;
 
 describe.skipIf(!url)("database schema", () => {
-  const database = createDatabase(url ?? "postgres://unused", { maxConnections: 2 });
-  const { sql } = database;
+  let database: TestDatabase;
+  let sql: TestDatabase["sql"];
 
   beforeAll(async () => {
-    await sql.unsafe(
-      "drop schema if exists public cascade; drop schema if exists drizzle cascade;",
-    );
-    await sql.unsafe("create schema public;");
-    await runMigrations(url as string);
+    database = await connectTestDatabase();
+    sql = database.sql;
+    await truncateAll(database);
   });
 
   afterAll(async () => {

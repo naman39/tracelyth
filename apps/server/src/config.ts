@@ -19,6 +19,16 @@ const envSchema = z
     /** Directory holding the built web app. When unset, the server serves only the APIs. */
     WEB_DIST_DIR: z.string().min(1).optional(),
     MIGRATE_ON_START: booleanFromEnv,
+    /** Sign-up requires this code. When unset, sign-up is disabled entirely. */
+    SIGNUP_INVITE_CODE: z.string().min(8, "must be at least 8 characters").optional(),
+    /** Set when running behind a reverse proxy that appends X-Forwarded-For. */
+    TRUST_PROXY: booleanFromEnv,
+    SESSION_TTL_HOURS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(24 * 30)
+      .default(24 * 7),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.APP_ORIGIN) {
