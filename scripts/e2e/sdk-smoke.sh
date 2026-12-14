@@ -55,6 +55,16 @@ PROJECT_ID="$(api -X POST "${BASE}/api/projects" -d '{"name":"E2E synthetic"}' |
 API_KEY="$(api -X POST "${BASE}/api/projects/${PROJECT_ID}/api-keys" -d '{"name":"e2e"}' | jq -r .key)"
 [[ "$API_KEY" == tlk_* ]] || fail "create API key"
 
+echo "Creating policies"
+api -X POST "${BASE}/api/projects/${PROJECT_ID}/policies" -d '{
+  "name": "no-internal-documents", "type": "resource_access",
+  "config": { "deny": ["internal:**"], "severity": "critical" }
+}' >/dev/null || fail "create resource policy"
+api -X POST "${BASE}/api/projects/${PROJECT_ID}/policies" -d '{
+  "name": "watch-email", "type": "tool_access", "mode": "monitor",
+  "config": { "deny": ["send_email"], "severity": "low" }
+}' >/dev/null || fail "create monitor policy"
+
 echo "Running the SDK smoke script"
 SUMMARY="$(
   cd "$ROOT/sdk/python"
@@ -65,10 +75,27 @@ TRACE_ID="$(echo "$SUMMARY" | jq -r .trace_id)"
 
 q() { psql "$DATABASE_URL" -tAX -v ON_ERROR_STOP=1 -c "$1"; }
 
-ROW="$(q "select status, span_count, input_tokens, output_tokens, agent_name
+ROW="$(q "select status, span_count, input_tokens, output_tokens, agent_name,
+                 blocked_count, incident_count
           from traces where trace_id = '${TRACE_ID}' and project_id = '${PROJECT_ID}'")"
 echo "Trace row: ${ROW}"
-[[ "$ROW" == "ok|4|120|30|support-agent" ]] || fail "unexpected trace aggregates: ${ROW}"
+[[ "$ROW" == "ok|6|120|30|support-agent|1|2" ]] || fail "unexpected trace aggregates: ${ROW}"
+
+GUARD="$(q "select s.name || ':' || s.status || ':' || s.guard_decision
+            from spans s join traces t on t.id = s.trace_pk
+            where t.trace_id = '${TRACE_ID}' and s.kind = 'tool' order by s.started_at")"
+echo "Tool spans: $(echo "$GUARD" | tr '\n' ' ')"
+[[ "$GUARD" == $'lookup_order:ok:allowed\nread_internal_document:blocked:denied\nsend_email:ok:monitored' ]] \
+  || fail "unexpected tool spans: ${GUARD}"
+
+INCIDENTS="$(q "select i.outcome || '|' || i.severity || '|' || i.type || '|' || p.name || '|'
+                       || coalesce(i.resource, '')
+                from security_incidents i
+                join security_policies p on p.id = i.policy_id
+                where i.project_id = '${PROJECT_ID}' order by i.occurred_at")"
+echo "Incidents: $(echo "$INCIDENTS" | tr '\n' ' ')"
+[[ "$INCIDENTS" == $'blocked|critical|restricted_resource|no-internal-documents|internal:board-memo-q3\nallowed_monitor|low|restricted_tool|watch-email|' ]] \
+  || fail "unexpected incidents: ${INCIDENTS}"
 
 ERRORS="$(q "select count(*) from spans s join traces t on t.id = s.trace_pk
              where t.trace_id = '${TRACE_ID}' and s.status = 'error'")"

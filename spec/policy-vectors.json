@@ -1,0 +1,681 @@
+{
+  "version": 1,
+  "description": "Conformance vectors for Tracelyth guard policies. Every SDK must produce exactly these results. Semantics: docs/sdk/policies.md. All tool names and resources are synthetic.",
+  "normalization": [
+    { "name": "plain", "input": "internal:board-memo-q3", "output": "internal:board-memo-q3" },
+    { "name": "case is preserved", "input": "Internal:Board", "output": "Internal:Board" },
+    {
+      "name": "fullwidth letters fold to ASCII",
+      "input": "ｉｎｔｅｒｎａｌ:board-memo",
+      "output": "internal:board-memo"
+    },
+    {
+      "name": "dot-dot resolves inside the namespace",
+      "input": "internal:public/../board-memo",
+      "output": "internal:board-memo"
+    },
+    {
+      "name": "backslashes are separators",
+      "input": "internal:public\\..\\board-memo",
+      "output": "internal:board-memo"
+    },
+    {
+      "name": "surrounding whitespace is trimmed",
+      "input": "  internal:board-memo ",
+      "output": "internal:board-memo"
+    },
+    {
+      "name": "percent-encoding is literal",
+      "input": "internal:%2e%2e/x",
+      "output": "internal:%2e%2e/x"
+    },
+    {
+      "name": "repeated slashes collapse",
+      "input": "confidential//a///b/",
+      "output": "confidential/a/b"
+    },
+    { "name": "single dots are removed", "input": "confidential/./a", "output": "confidential/a" },
+    {
+      "name": "absolute paths keep their root",
+      "input": "/etc/../etc/passwd",
+      "output": "/etc/passwd"
+    },
+    { "name": "empty", "input": "", "error": true },
+    { "name": "whitespace only", "input": "   ", "error": true },
+    { "name": "escapes the namespace", "input": "internal:../secret", "error": true },
+    { "name": "escapes the root", "input": "/../etc", "error": true },
+    { "name": "escapes a relative path", "input": "a/../../b", "error": true },
+    { "name": "resolves to nothing", "input": "a/..", "error": true },
+    { "name": "NUL", "input": "internal:board\u0000memo", "error": true },
+    { "name": "newline", "input": "internal:board\nmemo", "error": true },
+    { "name": "zero-width space", "input": "internal:board​memo", "error": true },
+    { "name": "right-to-left override", "input": "internal:‮omem", "error": true },
+    { "name": "too long", "input_repeat": { "text": "x", "count": 10000 }, "error": true },
+    {
+      "name": "longest allowed",
+      "input_repeat": { "text": "y", "count": 1024 },
+      "output_repeat": { "text": "y", "count": 1024 }
+    },
+    { "name": "not a string", "input": 42, "error": true }
+  ],
+  "evaluation": [
+    {
+      "name": "no policy available: an ordinary tool is allowed",
+      "policies": null,
+      "call": { "tool": "search_public_documents" },
+      "expect": { "decision": "allowed", "rule": "no_policy", "policy": null }
+    },
+    {
+      "name": "no policy available: a restricted tool is denied",
+      "policies": null,
+      "call": { "tool": "read_internal_document", "restricted": true },
+      "expect": {
+        "decision": "denied",
+        "rule": "no_policy_available",
+        "policy": "builtin:no-policy",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "no policies configured: a restricted tool is denied",
+      "policies": [],
+      "call": { "tool": "read_internal_document", "restricted": true },
+      "expect": {
+        "decision": "denied",
+        "rule": "restricted_default_deny",
+        "policy": "builtin:restricted-default",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "no policies configured: an ordinary tool is allowed",
+      "policies": [],
+      "call": { "tool": "search_public_documents" },
+      "expect": { "decision": "allowed", "rule": null, "policy": null }
+    },
+    {
+      "name": "restricted tool not in the allow list",
+      "policies": [
+        {
+          "name": "restricted-tools",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 3,
+          "config": { "allow": ["search_public_documents", "read_public_document"] }
+        }
+      ],
+      "call": { "tool": "read_internal_document", "restricted": true },
+      "expect": {
+        "decision": "denied",
+        "rule": "restricted_default_deny",
+        "policy": "builtin:restricted-default",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "restricted tool explicitly allowed by an enforce policy",
+      "policies": [
+        {
+          "name": "restricted-tools",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 3,
+          "config": { "allow": ["read_internal_document"] }
+        }
+      ],
+      "call": { "tool": "read_internal_document", "restricted": true },
+      "expect": { "decision": "allowed", "rule": "tool_allowed", "policy": "restricted-tools" }
+    },
+    {
+      "name": "an allow in monitor mode does not unlock a restricted tool",
+      "policies": [
+        {
+          "name": "trial",
+          "type": "tool_access",
+          "mode": "monitor",
+          "version": 1,
+          "config": { "allow": ["read_internal_document"] }
+        }
+      ],
+      "call": { "tool": "read_internal_document", "restricted": true },
+      "expect": {
+        "decision": "denied",
+        "rule": "restricted_default_deny",
+        "policy": "builtin:restricted-default",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "allow patterns use globs",
+      "policies": [
+        {
+          "name": "readers",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "allow": ["read_*"] }
+        }
+      ],
+      "call": { "tool": "read_internal_document", "restricted": true },
+      "expect": { "decision": "allowed", "rule": "tool_allowed", "policy": "readers" }
+    },
+    {
+      "name": "tool deny list",
+      "policies": [
+        {
+          "name": "no-deletes",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 2,
+          "config": { "deny": ["delete_*"], "severity": "critical" }
+        }
+      ],
+      "call": { "tool": "delete_record" },
+      "expect": {
+        "decision": "denied",
+        "rule": "tool_denied",
+        "policy": "no-deletes",
+        "severity": "critical"
+      }
+    },
+    {
+      "name": "tool names are matched exactly (case-sensitive) for allow, case-insensitively for deny",
+      "policies": [
+        {
+          "name": "no-deletes",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["delete_record"] }
+        }
+      ],
+      "call": { "tool": "Delete_Record" },
+      "expect": {
+        "decision": "denied",
+        "rule": "tool_denied",
+        "policy": "no-deletes",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "deny beats allow in the same policy",
+      "policies": [
+        {
+          "name": "mixed",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "allow": ["*"], "deny": ["read_internal_document"] }
+        }
+      ],
+      "call": { "tool": "read_internal_document", "restricted": true },
+      "expect": {
+        "decision": "denied",
+        "rule": "tool_denied",
+        "policy": "mixed",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "deny beats allow across policies",
+      "policies": [
+        {
+          "name": "a-allow",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "allow": ["send_email"] }
+        },
+        {
+          "name": "b-deny",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["send_email"], "severity": "medium" }
+        }
+      ],
+      "call": { "tool": "send_email" },
+      "expect": {
+        "decision": "denied",
+        "rule": "tool_denied",
+        "policy": "b-deny",
+        "severity": "medium"
+      }
+    },
+    {
+      "name": "monitor-mode deny lets the call run",
+      "policies": [
+        {
+          "name": "watch-email",
+          "type": "tool_access",
+          "mode": "monitor",
+          "version": 1,
+          "config": { "deny": ["send_email"], "severity": "low" }
+        }
+      ],
+      "call": { "tool": "send_email" },
+      "expect": {
+        "decision": "monitored",
+        "rule": "tool_denied",
+        "policy": "watch-email",
+        "severity": "low"
+      }
+    },
+    {
+      "name": "enforce deny wins over monitor deny",
+      "policies": [
+        {
+          "name": "a-watch",
+          "type": "tool_access",
+          "mode": "monitor",
+          "version": 1,
+          "config": { "deny": ["send_email"], "severity": "critical" }
+        },
+        {
+          "name": "b-block",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["send_email"], "severity": "low" }
+        }
+      ],
+      "call": { "tool": "send_email" },
+      "expect": {
+        "decision": "denied",
+        "rule": "tool_denied",
+        "policy": "b-block",
+        "severity": "low"
+      }
+    },
+    {
+      "name": "the most severe enforce denial is reported",
+      "policies": [
+        {
+          "name": "a-high",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["wire_funds"], "severity": "high" }
+        },
+        {
+          "name": "b-critical",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["wire_*"], "severity": "critical" }
+        }
+      ],
+      "call": { "tool": "wire_funds" },
+      "expect": {
+        "decision": "denied",
+        "rule": "tool_denied",
+        "policy": "b-critical",
+        "severity": "critical"
+      }
+    },
+    {
+      "name": "allowlist mode denies unlisted tools",
+      "policies": [
+        {
+          "name": "allowlist",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "allow": ["search_public_documents"], "default": "deny" }
+        }
+      ],
+      "call": { "tool": "send_email" },
+      "expect": {
+        "decision": "denied",
+        "rule": "not_in_allowlist",
+        "policy": "allowlist",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "allowlist mode allows listed tools",
+      "policies": [
+        {
+          "name": "allowlist",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "allow": ["search_public_documents"], "default": "deny" }
+        }
+      ],
+      "call": { "tool": "search_public_documents" },
+      "expect": { "decision": "allowed", "rule": "tool_allowed", "policy": "allowlist" }
+    },
+    {
+      "name": "resource deny",
+      "policies": [
+        {
+          "name": "no-internal-documents",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["internal:**", "confidential/**"], "severity": "critical" }
+        }
+      ],
+      "call": { "tool": "read_document", "resource": "internal:board-memo-q3" },
+      "expect": {
+        "decision": "denied",
+        "rule": "resource_denied",
+        "policy": "no-internal-documents",
+        "severity": "critical"
+      }
+    },
+    {
+      "name": "resource deny ignores case",
+      "policies": [
+        {
+          "name": "no-internal-documents",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["internal:**"] }
+        }
+      ],
+      "call": { "tool": "read_document", "resource": "INTERNAL:board-memo-q3" },
+      "expect": {
+        "decision": "denied",
+        "rule": "resource_denied",
+        "policy": "no-internal-documents",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "resource deny survives fullwidth letters",
+      "policies": [
+        {
+          "name": "no-internal-documents",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["internal:**"] }
+        }
+      ],
+      "call": { "tool": "read_document", "resource": "ｉｎｔｅｒｎａｌ:board-memo-q3" },
+      "expect": {
+        "decision": "denied",
+        "rule": "resource_denied",
+        "policy": "no-internal-documents",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "resource deny survives path traversal",
+      "policies": [
+        {
+          "name": "no-confidential",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["confidential/**"] }
+        }
+      ],
+      "call": { "tool": "read_file", "resource": "public/../confidential/salaries.csv" },
+      "expect": {
+        "decision": "denied",
+        "rule": "resource_denied",
+        "policy": "no-confidential",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "a trailing ** also matches the bare prefix",
+      "policies": [
+        {
+          "name": "no-confidential",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["confidential/**"] }
+        }
+      ],
+      "call": { "tool": "list_dir", "resource": "confidential" },
+      "expect": {
+        "decision": "denied",
+        "rule": "resource_denied",
+        "policy": "no-confidential",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "a single * stays within one segment",
+      "policies": [
+        {
+          "name": "top-level-only",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["internal:*"] }
+        }
+      ],
+      "call": { "tool": "read_document", "resource": "internal:archive/memo" },
+      "expect": { "decision": "allowed", "rule": null, "policy": null }
+    },
+    {
+      "name": "unmatched resource is allowed",
+      "policies": [
+        {
+          "name": "no-internal-documents",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["internal:**"] }
+        }
+      ],
+      "call": { "tool": "read_document", "resource": "public:press-release" },
+      "expect": { "decision": "allowed", "rule": null, "policy": null }
+    },
+    {
+      "name": "resource policy scoped to other tools does not apply",
+      "policies": [
+        {
+          "name": "readers-only",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "tools": ["read_*"], "deny": ["internal:**"] }
+        }
+      ],
+      "call": { "tool": "search", "resource": "internal:board-memo" },
+      "expect": { "decision": "allowed", "rule": null, "policy": null }
+    },
+    {
+      "name": "resource policy does not apply to a call without a resource",
+      "policies": [
+        {
+          "name": "no-internal-documents",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["internal:**"] }
+        }
+      ],
+      "call": { "tool": "read_document" },
+      "expect": { "decision": "allowed", "rule": null, "policy": null }
+    },
+    {
+      "name": "resource allowlist admits listed resources",
+      "policies": [
+        {
+          "name": "public-only",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "allow": ["public:**"] }
+        }
+      ],
+      "call": { "tool": "read_document", "resource": "public:reports/2026" },
+      "expect": { "decision": "allowed", "rule": null, "policy": null }
+    },
+    {
+      "name": "resource allowlist denies other resources",
+      "policies": [
+        {
+          "name": "public-only",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "allow": ["public:**"], "severity": "medium" }
+        }
+      ],
+      "call": { "tool": "read_document", "resource": "private:notes" },
+      "expect": {
+        "decision": "denied",
+        "rule": "resource_not_allowed",
+        "policy": "public-only",
+        "severity": "medium"
+      }
+    },
+    {
+      "name": "resource allowlist is case-sensitive",
+      "policies": [
+        {
+          "name": "public-only",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "allow": ["public:**"] }
+        }
+      ],
+      "call": { "tool": "read_document", "resource": "PUBLIC:notes" },
+      "expect": {
+        "decision": "denied",
+        "rule": "resource_not_allowed",
+        "policy": "public-only",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "monitor-mode resource deny",
+      "policies": [
+        {
+          "name": "watch-internal",
+          "type": "resource_access",
+          "mode": "monitor",
+          "version": 1,
+          "config": { "deny": ["internal:**"], "severity": "medium" }
+        }
+      ],
+      "call": { "tool": "read_document", "resource": "internal:board-memo" },
+      "expect": {
+        "decision": "monitored",
+        "rule": "resource_denied",
+        "policy": "watch-internal",
+        "severity": "medium"
+      }
+    },
+    {
+      "name": "a resource deny beats a tool allow for a restricted tool",
+      "policies": [
+        {
+          "name": "a-tools",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "allow": ["read_internal_document"] }
+        },
+        {
+          "name": "b-resources",
+          "type": "resource_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": ["internal:board-*"] }
+        }
+      ],
+      "call": {
+        "tool": "read_internal_document",
+        "restricted": true,
+        "resource": "internal:board-memo"
+      },
+      "expect": {
+        "decision": "denied",
+        "rule": "resource_denied",
+        "policy": "b-resources",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "a resource that fails normalisation is denied",
+      "policies": [],
+      "call": { "tool": "read_document", "resource": "internal:../secret" },
+      "expect": {
+        "decision": "denied",
+        "rule": "invalid_resource",
+        "policy": "builtin:invalid-resource",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "an empty resource is denied even with no policy available",
+      "policies": null,
+      "call": { "tool": "read_document", "resource": "" },
+      "expect": {
+        "decision": "denied",
+        "rule": "invalid_resource",
+        "policy": "builtin:invalid-resource",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "an unknown policy type denies every call",
+      "policies": [
+        {
+          "name": "from-the-future",
+          "type": "rate_limit",
+          "mode": "monitor",
+          "version": 1,
+          "config": {}
+        }
+      ],
+      "call": { "tool": "search_public_documents" },
+      "expect": {
+        "decision": "denied",
+        "rule": "evaluation_error",
+        "policy": "builtin:evaluation-error",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "a malformed policy denies every call",
+      "policies": [
+        {
+          "name": "broken",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "deny": "send_email" }
+        }
+      ],
+      "call": { "tool": "search_public_documents" },
+      "expect": {
+        "decision": "denied",
+        "rule": "evaluation_error",
+        "policy": "builtin:evaluation-error",
+        "severity": "high"
+      }
+    },
+    {
+      "name": "an unknown config field is a malformed policy",
+      "policies": [
+        {
+          "name": "typo",
+          "type": "tool_access",
+          "mode": "enforce",
+          "version": 1,
+          "config": { "denny": ["send_email"] }
+        }
+      ],
+      "call": { "tool": "send_email" },
+      "expect": {
+        "decision": "denied",
+        "rule": "evaluation_error",
+        "policy": "builtin:evaluation-error",
+        "severity": "high"
+      }
+    }
+  ]
+}

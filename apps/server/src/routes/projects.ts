@@ -14,6 +14,7 @@ import { AppError } from "../lib/errors";
 import type { AppEnv, AuthorisedProject } from "../lib/http";
 import { parseBody } from "../lib/validate";
 import type { RouteContext } from "./context";
+import { policyRoutes } from "./policies";
 import { requireUser } from "./session";
 
 export const MAX_ACTIVE_KEYS_PER_PROJECT = 25;
@@ -76,6 +77,7 @@ export function projectRoutes(ctx: RouteContext) {
   router.use("*", requireUser(ctx));
   router.use("/:projectId", requireProjectAccess(ctx));
   router.use("/:projectId/*", requireProjectAccess(ctx));
+  router.route("/:projectId/policies", policyRoutes(ctx));
 
   router.post("/", async (c) => {
     const body = await parseBody(c, createProjectRequestSchema);

@@ -3,7 +3,10 @@
 Records what an AI agent does (agent runs, model calls, tool calls, retrievals) and sends
 it to a Tracelyth server. Python 3.10+. Its only runtime dependency is `httpx`.
 
-Status: tracing and export are built (Phase 3). Guarded tools and policies arrive in Phase 4.
+It also **guards tools**: policies are checked before a decorated tool runs, and a denied
+call raises `ToolBlockedError` without running the tool.
+
+Status: tracing, export and guarded tools are built (Phases 3 and 4).
 
 ## Quick start
 
@@ -45,6 +48,36 @@ response's text and `tool_use` blocks.
 Thinking blocks are recorded as `{"type": "thinking"}` with no text: Tracelyth does not
 collect model reasoning. Calls made with `stream=True` are marked, but their output and usage
 are not recorded. `client.beta.messages` is not instrumented.
+
+## Guarded tools
+
+```python
+from tracelyth import ToolBlockedError
+
+
+@tl.tool(restricted=True, resource=lambda doc_id: f"internal:{doc_id}")
+def read_internal_document(doc_id: str) -> str:
+    return load(doc_id)
+
+
+try:
+    text = read_internal_document("board-memo-q3")
+except ToolBlockedError as blocked:
+    text = f"Tool unavailable: blocked by policy {blocked.policy_name}"
+```
+
+Policies come from the server (`GET /v1/policies`) by default. They can also come from a
+JSON file or a list (`Tracelyth(policies=...)`).
+
+Enforcement fails closed:
+- with no policies available, restricted tools are denied;
+- a malformed policy set denies every guarded call;
+- a resource that cannot be normalised is denied.
+
+`TRACELYTH_DISABLED` turns off telemetry, not enforcement.
+
+Policy types, patterns, resource normalisation and the decision order are covered in
+[docs/sdk/policies.md](../../docs/sdk/policies.md).
 
 ## What is captured
 

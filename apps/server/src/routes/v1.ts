@@ -3,6 +3,7 @@ import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { Hono, type MiddlewareHandler } from "hono";
 import { apiKeys } from "../db/schema";
 import { futureTimestamps, ingestBatch } from "../domain/ingest";
+import { policiesForSdk } from "../domain/policies";
 import { clientIp } from "../lib/client-ip";
 import { hashPresentedApiKey } from "../lib/crypto";
 import { AppError } from "../lib/errors";
@@ -10,6 +11,7 @@ import type { AppEnv } from "../lib/http";
 import { enforceRateLimit } from "../lib/rate-limit";
 import { parseWith, readJson } from "../lib/validate";
 import type { RouteContext } from "./context";
+import { etagMatches, policyEtag } from "./policies";
 
 const INVALID_KEY = "Missing or invalid API key";
 
@@ -80,6 +82,16 @@ export function v1Routes(ctx: RouteContext) {
     }
 
     return c.json(await ingestBatch(ctx.db, c.get("apiKey").projectId, batch));
+  });
+
+  /** Enabled policies for the key's project. Supports If-None-Match, answering 304. */
+  router.get("/policies", async (c) => {
+    const result = await policiesForSdk(ctx.db, c.get("apiKey").projectId);
+    const etag = policyEtag(result.revision);
+    c.header("ETag", etag);
+    c.header("Cache-Control", "private, no-cache");
+    if (etagMatches(c.req.header("if-none-match"), etag)) return c.body(null, 304);
+    return c.json(result);
   });
 
   return router;
