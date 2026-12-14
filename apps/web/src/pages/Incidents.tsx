@@ -6,6 +6,7 @@ import {
   pageSchema,
 } from "@tracelyth/shared";
 import { Empty, ErrorNote, Loading, PageHeader, ScriptedLabel, Severity } from "@/components/ui";
+import { WriteUp } from "@/components/WriteUp";
 import { api } from "@/lib/api";
 import { formatRelative, formatTime, RULE_LABELS } from "@/lib/format";
 import { Link, navigate, useLocation } from "@/lib/router";
@@ -152,14 +153,24 @@ export function IncidentDetailPage({
           <ErrorNote error={detail.error} />
         </div>
       )}
-      {detail.state === "ready" && <IncidentView projectId={projectId} detail={detail.data} />}
+      {detail.state === "ready" && (
+        <IncidentView projectId={projectId} detail={detail.data} reload={detail.reload} />
+      )}
     </>
   );
 }
 
 type Detail = ReturnType<typeof incidentDetailSchema.parse>;
 
-function IncidentView({ projectId, detail }: { projectId: string; detail: Detail }) {
+function IncidentView({
+  projectId,
+  detail,
+  reload,
+}: {
+  projectId: string;
+  detail: Detail;
+  reload: () => void;
+}) {
   const { incident, trace, facts, spans } = detail;
   const blocked = incident.outcome === "blocked";
   const traceHref = `/p/${projectId}/traces/${trace.trace_id}`;
@@ -264,6 +275,15 @@ function IncidentView({ projectId, detail }: { projectId: string; detail: Detail
             <Meta label="Policy type" value={policy.type ?? "Not recorded"} mono />
             <Meta label="Incident" value={incident.id} mono />
           </dl>
+          <WriteUp
+            projectId={projectId}
+            incidentId={incident.id}
+            traceHref={traceHref}
+            analysis={detail.analysis}
+            available={detail.analysis_available}
+            spans={spans}
+            reload={reload}
+          />
         </section>
         {subject ? (
           <Inspector span={subject} />

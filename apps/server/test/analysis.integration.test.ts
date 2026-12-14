@@ -271,16 +271,17 @@ describe.skipIf(!databaseUrl)("AI incident write-up", () => {
   });
 
   test("only one write-up runs per incident at a time", async () => {
-    let release = () => {};
-    model.next = () =>
-      new Promise((resolve) => {
-        release = () => resolve(model.answer(goodWriteUp()));
-      });
+    // The gate exists before the request, so releasing it can never race the model call.
+    const gate = Promise.withResolvers<void>();
+    model.next = async () => {
+      await gate.promise;
+      return model.answer(goodWriteUp());
+    };
     const first = await start();
     expect(first.status).toBe(202);
     const second = await start();
     expect(second.status).toBe(409);
-    release();
+    gate.resolve();
     await analysis.idle();
     expect((await start()).status).toBe(202);
     await analysis.idle();

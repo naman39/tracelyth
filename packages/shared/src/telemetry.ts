@@ -115,7 +115,7 @@ export const incidentDetailSchema = z.object({
   incident: incidentSchema,
   trace: traceSummarySchema,
   facts: z.array(factSchema),
-  /** The spans the facts cite, so the page can show them without loading the trace. */
+  /** The spans the facts and the write-up cite, so the page can name them without loading the trace. */
   spans: z.array(spanSchema),
   /** The latest AI write-up, if one was requested. AI-generated: never a fact. */
   analysis: analysisSchema.nullable(),

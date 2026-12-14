@@ -21,6 +21,12 @@
         "5174"
       ],
       "port": 5174
+    },
+    {
+      "name": "dashboard-writeup-sample",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["TRACELYTH_FIXTURES=writeup", "bun", "run", "--cwd", "apps/web", "dev"],
+      "port": 5173
     }
   ]
 }

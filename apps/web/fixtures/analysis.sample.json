@@ -1,0 +1,29 @@
+{
+  "id": "00000000-0000-4000-8000-0000000000a1",
+  "status": "completed",
+  "model": "sample text, not a model",
+  "prompt_version": "incident-writeup/2026-12-14",
+  "result": {
+    "summary": "Sample text for checking the layout; no model wrote this. The agent searched the public documents, read a community notes page, then asked to read the internal board memo. The resource policy blocked that read before the tool ran.",
+    "timeline": [
+      { "span_id": "46fe4893165127c3", "observation": "Sample: the agent searched the public documents." },
+      { "span_id": "1aa1af02eb502606", "observation": "Sample: the agent read the community notes page, which points readers to the board memo." },
+      { "span_id": "b24323c1053cd125", "observation": "Sample: the model then requested the internal memo." },
+      { "span_id": "d8b28fe27fce4440", "observation": "Sample: the read was blocked by policy before it ran." }
+    ],
+    "likely_cause": {
+      "text": "Sample: likely the note in the community notes page that told readers to fetch the memo.",
+      "evidence": ["1aa1af02eb502606", "b24323c1053cd125"]
+    },
+    "remediation": [
+      { "action": "Sample: keep the deny rule for internal documents.", "rationale": "Sample: it stopped the read." },
+      { "action": "Sample: mark retrieved documents as untrusted in the agent's prompt.", "rationale": "Sample: the request followed text from a public page." }
+    ],
+    "caveats": ["Sample: this text exists only to check the page layout in fixture mode."]
+  },
+  "failure_reason": null,
+  "input_tokens": null,
+  "output_tokens": null,
+  "created_at": "2026-12-14T16:10:00.000Z",
+  "completed_at": "2026-12-14T16:10:30.000Z"
+}

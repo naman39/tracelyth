@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { loadConfig } from "../src/config";
+import { analysisProvider, loadConfig } from "../src/config";
 
 const base = { DATABASE_URL: "postgres://tracelyth:pw@localhost:5432/tracelyth" };
 
@@ -16,6 +16,22 @@ describe("loadConfig", () => {
     expect(
       loadConfig({ ...base, NODE_ENV: "production", APP_ORIGIN: "https://app.example" }).APP_ORIGIN,
     ).toBe("https://app.example");
+  });
+
+  test("AI write-ups are off unless a key or the provider is set", () => {
+    expect(analysisProvider(loadConfig(base))).toBe("off");
+    expect(analysisProvider(loadConfig({ ...base, ANTHROPIC_API_KEY: "sk-ant-test" }))).toBe(
+      "anthropic",
+    );
+    expect(analysisProvider(loadConfig({ ...base, ANALYSIS_PROVIDER: "anthropic" }))).toBe(
+      "anthropic",
+    );
+    expect(
+      analysisProvider(
+        loadConfig({ ...base, ANTHROPIC_API_KEY: "sk-ant-test", ANALYSIS_PROVIDER: "off" }),
+      ),
+    ).toBe("off");
+    expect(loadConfig(base).ANALYSIS_MODEL).toBe("claude-opus-5-5");
   });
 
   test("rejects non-postgres database URLs", () => {

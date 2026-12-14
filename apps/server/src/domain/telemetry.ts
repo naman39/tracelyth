@@ -234,6 +234,8 @@ export async function getIncident(
   db: Database,
   projectId: string,
   incidentId: string,
+  /** Further spans to include, such as those an AI write-up cites. */
+  alsoCited: string[] = [],
 ): Promise<Omit<IncidentDetail, "analysis" | "analysis_available">> {
   const {
     incident,
@@ -241,7 +243,7 @@ export async function getIncident(
     spans: spanList,
     facts,
   } = await loadIncidentContext(db, projectId, incidentId);
-  const cited = new Set(facts.flatMap((f) => f.span_ids));
+  const cited = new Set([...facts.flatMap((f) => f.span_ids), ...alsoCited]);
   return {
     incident,
     trace: toTraceSummary(traceRow),

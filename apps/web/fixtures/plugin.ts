@@ -25,6 +25,22 @@ function error(res: ServerResponse, status: number, code: string, message: strin
   send(res, status, { error: { code, message, request_id: "fixture" } });
 }
 
+/**
+ * The recorded incident, with the AI write-up fields. `TRACELYTH_FIXTURES=writeup` adds
+ * fixtures/analysis.sample.json: hand-written sample text for checking the layout, marked as
+ * such in its own words and model name. It is not model output and must never be shown as such.
+ */
+function incidentDetail(): unknown {
+  const detail = load("incident.json") as Record<string, unknown>;
+  const sample = process.env.TRACELYTH_FIXTURES === "writeup";
+  return {
+    analysis: sample ? load("analysis.sample.json") : null,
+    analysis_available: sample,
+    ...detail,
+    ...(sample ? { analysis: load("analysis.sample.json"), analysis_available: true } : {}),
+  };
+}
+
 function route(path: string): unknown {
   if (path === "/api/auth/me") {
     return { user: { id: "00000000-0000-4000-8000-000000000000", email: "demo@example.test" } };
@@ -39,7 +55,7 @@ function route(path: string): unknown {
   if (rest === "/incidents") return load("incidents.json");
   if (rest === "/policies") return load("policies.json");
   if (rest === "/api-keys") return load("api-keys.json");
-  if (rest.startsWith("/incidents/")) return load("incident.json");
+  if (rest.startsWith("/incidents/")) return incidentDetail();
   const trace = rest.match(/^\/traces\/([0-9a-f]{32})$/);
   if (trace) {
     for (const name of ["trace-normal.json", "trace-injection.json"]) {

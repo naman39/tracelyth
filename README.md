@@ -34,7 +34,12 @@ Built for GenHacks 2026, track: AI, Agentic Systems, Cybersecurity, and Dev Tool
   - an incident list, and an incident page with a deterministic fact sheet in which each statement is labelled as observed, policy violation, blocked (reported by SDK) or inferred;
   - recorded content is always shown as plain text, and scripted runs are labelled as synthetic.
 
-Not built yet: the AI incident write-up (Phase 6) and deployment (Phase 8). Until the dashboard exists, traces, incidents and policies can only be seen through the API or the database.
+- [AI incident write-up](docs/design/incident-writeup.md), optional and labelled "AI-generated":
+  - a Claude model reads the fact sheet and up to 30 recorded steps, sent as escaped, redacted data, with no tools;
+  - the server rejects any answer that breaks the schema or cites a step it wasn't shown, and a write-up can never change an incident;
+  - it is off unless `ANTHROPIC_API_KEY` is set. It has been tested with a scripted stand-in model, not yet against the real API.
+
+Not built yet: deployment (Phase 8).
 
 - [Phase 0: product requirements and technical plan](docs/plan/phase-0.md)
 - [Threat model](docs/security/threat-model.md)

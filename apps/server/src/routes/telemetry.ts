@@ -38,12 +38,15 @@ export function telemetryRoutes(ctx: RouteContext) {
   router.get("/incidents/:incidentId", async (c) => {
     const projectId = c.get("project").id;
     const incidentId = incidentIdParam(c.req.param("incidentId"));
-    const detail = await getIncident(ctx.db, projectId, incidentId);
-    return c.json({
-      ...detail,
-      analysis: await ctx.analysis.latest(projectId, incidentId),
-      analysis_available: ctx.analysis.available,
-    });
+    const analysis = await ctx.analysis.latest(projectId, incidentId);
+    const writeUpCites = analysis?.result
+      ? [
+          ...analysis.result.timeline.map((t) => t.span_id),
+          ...analysis.result.likely_cause.evidence,
+        ]
+      : [];
+    const detail = await getIncident(ctx.db, projectId, incidentId, writeUpCites);
+    return c.json({ ...detail, analysis, analysis_available: ctx.analysis.available });
   });
 
   // Starts an AI write-up. It runs in the background; poll the incident for the outcome.
