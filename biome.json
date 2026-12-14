@@ -3,7 +3,14 @@
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/drizzle/meta", "!sdk", "!**/*.gen.ts", "!**/*.md"]
+    "includes": [
+      "**",
+      "!**/drizzle/meta",
+      "!sdk",
+      "!**/*.gen.ts",
+      "!**/*.md",
+      "!apps/web/fixtures/*.json"
+    ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "linter": {
