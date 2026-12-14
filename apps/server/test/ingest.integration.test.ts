@@ -257,8 +257,11 @@ describe.skipIf(!databaseUrl)("POST /v1/ingest", () => {
 
   test("records when a key was last used", async () => {
     await ingest(keyA, { sdk, spans: [rootSpan] });
-    const [row] = await database.sql<{ last_used_at: Date | null }[]>`
+    // Raw queries return timestamps as strings (Drizzle configures the driver that way).
+    const [row] = await database.sql<{ last_used_at: string | null }[]>`
       select last_used_at from api_keys where project_id = ${projectA}`;
-    expect(row?.last_used_at).toBeInstanceOf(Date);
+    const lastUsed = Date.parse(row?.last_used_at ?? "");
+    expect(Number.isNaN(lastUsed)).toBe(false);
+    expect(Math.abs(Date.now() - lastUsed)).toBeLessThan(60_000);
   });
 });
