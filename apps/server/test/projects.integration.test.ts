@@ -94,7 +94,10 @@ describe.skipIf(!databaseUrl)("projects and API keys", () => {
     expect(listed).not.toContain("hash");
 
     const rows = await database.sql`select * from api_keys`;
-    expect(JSON.stringify(rows)).not.toContain(created.key.split("_")[2] ?? "missing");
+    // The secret is everything after the prefix; it may itself contain "_".
+    const secret = created.key.slice(created.prefix.length + 1);
+    expect(secret).toHaveLength(43);
+    expect(JSON.stringify(rows)).not.toContain(secret);
   });
 
   test("revoking is idempotent and a revoked key stops authenticating", async () => {
