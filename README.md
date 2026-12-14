@@ -8,13 +8,18 @@ Built for GenHacks 2026, track: AI, Agentic Systems, Cybersecurity, and Dev Tool
 
 ## Status
 
-**Phase 2 (ingestion and storage) complete.** Working today, through the HTTP API only:
+**Phase 3 (Python SDK) complete.** Working today:
 
 - Accounts: invite-gated sign-up, log-in, log-out, server-side sessions.
 - Projects and project API keys (create, list, revoke; keys stored only as hashes).
 - `POST /v1/ingest`: authenticated, validated, idempotent and order-tolerant storage of spans and security incidents, with per-trace aggregates.
+- [Python SDK](sdk/python/README.md):
+  - tracing of agent runs and of LLM, tool and retrieval steps (sync, async and threads);
+  - client-side redaction and capture modes;
+  - a background exporter that fails open;
+  - instrumentation for Anthropic `messages.create`.
 
-Not built yet: the Python SDK (Phase 3), policy enforcement (Phase 4), the dashboard UI (Phase 5), incident analysis (Phase 6) and the demo agent (Phase 7).
+Not built yet: policy enforcement (Phase 4), the dashboard UI (Phase 5), incident analysis (Phase 6) and the demo agent (Phase 7). Until the dashboard exists, stored traces can only be inspected in the database.
 
 - [Phase 0: product requirements and technical plan](docs/plan/phase-0.md)
 - [Threat model](docs/security/threat-model.md)
@@ -27,6 +32,7 @@ Not built yet: the Python SDK (Phase 3), policy enforcement (Phase 4), the dashb
 | `apps/web` | Vite + React + Tailwind dashboard |
 | `packages/shared` | Zod schemas and types shared by server and web |
 | `sdk/python` | Python SDK (`tracelyth`) |
+| `scripts/e2e` | End-to-end check: the SDK against a real server and database (run in CI) |
 | `docs` | Plan, threat model, later API and SDK docs |
 
 ## Local development

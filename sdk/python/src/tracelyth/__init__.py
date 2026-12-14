@@ -1,10 +1,18 @@
 """Tracelyth: security-first observability for AI agents."""
 
-from importlib.metadata import PackageNotFoundError, version
+from ._client import SpanScope, Tracelyth
+from ._redact import CaptureMode, Redactor
+from ._span import Span, SpanKind, SpanStatus, current_span
+from ._version import __version__
 
-try:
-    __version__ = version("tracelyth")
-except PackageNotFoundError:  # running from a source checkout without installation
-    __version__ = "0.0.0+unknown"
-
-__all__ = ["__version__"]
+__all__ = [
+    "CaptureMode",
+    "Redactor",
+    "Span",
+    "SpanKind",
+    "SpanScope",
+    "SpanStatus",
+    "Tracelyth",
+    "__version__",
+    "current_span",
+]
