@@ -142,6 +142,13 @@ jobs:
       - run: uv run pytest
       - run: scripts/e2e/demo-golden.sh
         working-directory: .
+        env:
+          FIXTURE_DIR: ${{ runner.temp }}/dashboard-fixtures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-fixtures
+          path: ${{ runner.temp }}/dashboard-fixtures
+          retention-days: 7
 
   docker:
     name: Docker image

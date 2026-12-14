@@ -16,6 +16,7 @@ import { parseBody } from "../lib/validate";
 import type { RouteContext } from "./context";
 import { policyRoutes } from "./policies";
 import { requireUser } from "./session";
+import { telemetryRoutes } from "./telemetry";
 
 export const MAX_ACTIVE_KEYS_PER_PROJECT = 25;
 
@@ -78,6 +79,7 @@ export function projectRoutes(ctx: RouteContext) {
   router.use("/:projectId", requireProjectAccess(ctx));
   router.use("/:projectId/*", requireProjectAccess(ctx));
   router.route("/:projectId/policies", policyRoutes(ctx));
+  router.route("/:projectId", telemetryRoutes(ctx));
 
   router.post("/", async (c) => {
     const body = await parseBody(c, createProjectRequestSchema);

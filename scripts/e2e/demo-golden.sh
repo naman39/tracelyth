@@ -50,11 +50,10 @@ done
 curl -fsS "${BASE}/healthz" | grep -q '"database":"ok"' || fail "server did not become healthy"
 
 echo "Seeding the demo project"
-SEED="$(
-  TRACELYTH_URL="$BASE" DEMO_EMAIL="demo-$(openssl rand -hex 4)@example.test" \
-    DEMO_PASSWORD="$(openssl rand -hex 16)" INVITE_CODE="$INVITE" \
-    "$ROOT/scripts/demo/seed.sh"
-)" || fail "seed.sh"
+export DEMO_EMAIL="demo-$(openssl rand -hex 4)@example.test"
+export DEMO_PASSWORD="$(openssl rand -hex 16)"
+SEED="$(TRACELYTH_URL="$BASE" INVITE_CODE="$INVITE" "$ROOT/scripts/demo/seed.sh")" \
+  || fail "seed.sh"
 value() { sed -n "s/^\(export \)\{0,1\}$1=//p" <<<"$SEED"; }
 export TRACELYTH_ENDPOINT="$(value TRACELYTH_ENDPOINT)"
 export TRACELYTH_API_KEY="$(value TRACELYTH_API_KEY)"
@@ -123,5 +122,27 @@ LEAKS="$(q "select
      and metadata::text like '%${CANARY}%')")"
 [[ "$LEAKS" == "0" ]] || fail "the canary was stored in ${LEAKS} row(s)"
 echo "Canary in stored rows: 0"
+
+# Optionally save what the dashboard API returns for these runs (synthetic data), for UI work.
+if [[ -n "${FIXTURE_DIR:-}" ]]; then
+  mkdir -p "$FIXTURE_DIR"
+  JAR="$(mktemp)"
+  dash() { curl -fsS -b "$JAR" -c "$JAR" -H "Origin: ${BASE}" -H "Content-Type: application/json" "$@"; }
+  jq -n '{email: env.DEMO_EMAIL, password: env.DEMO_PASSWORD}' \
+    | dash -X POST "${BASE}/api/auth/login" --data @- >/dev/null || fail "dashboard log-in"
+  P="${BASE}/api/projects/${PROJECT_ID}"
+  INCIDENT_ID="$(dash "$P/incidents" | jq -r '.data[0].id')"
+  dash "${BASE}/api/projects" >"$FIXTURE_DIR/projects.json"
+  dash "$P/overview" >"$FIXTURE_DIR/overview.json"
+  dash "$P/traces" >"$FIXTURE_DIR/traces.json"
+  dash "$P/traces/${NORMAL_ID}" >"$FIXTURE_DIR/trace-normal.json"
+  dash "$P/traces/${INJECTION_ID}" >"$FIXTURE_DIR/trace-injection.json"
+  dash "$P/incidents" >"$FIXTURE_DIR/incidents.json"
+  dash "$P/incidents/${INCIDENT_ID}" >"$FIXTURE_DIR/incident.json"
+  dash "$P/policies" >"$FIXTURE_DIR/policies.json"
+  dash "$P/api-keys" >"$FIXTURE_DIR/api-keys.json"
+  rm -f "$JAR"
+  echo "Saved dashboard API responses to $FIXTURE_DIR"
+fi
 
 echo "PASS: demo golden path"
