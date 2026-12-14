@@ -12,9 +12,11 @@ from tracelyth import Tracelyth
 
 tl = Tracelyth()  # reads TRACELYTH_API_KEY and TRACELYTH_ENDPOINT
 
+
 @tl.span("lookup_order", kind="tool")
-def lookup_order(order_id: str) -> dict:
-    ...
+def lookup_order(order_id: str) -> dict[str, str]:
+    return {"order_id": order_id, "status": "shipped"}
+
 
 with tl.trace("support-agent", input={"question": question}) as run:
     with tl.span("plan", kind="llm") as llm:
