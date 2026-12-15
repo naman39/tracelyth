@@ -24,6 +24,7 @@ venv/
 .DS_Store
 *.log
 coverage/
-.claude/settings.local.json
+# Local Claude Code settings and preview configs
+.claude/
 test-results/
 playwright-report/
